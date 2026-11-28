@@ -745,6 +745,14 @@ public class TriggerScriptTest extends BaseWebDriverTest
         Assert.assertEquals("Trigger should have set " + COUNTRY_FIELD, "MANAGED-MERGE",
                 selResp.getRows().getFirst().get(COUNTRY_FIELD));
 
+        // Merge via DIB: MERGE of a new key fires beforeInsert, not beforeUpdate
+        String newKey = dispatchIsKey ? "MC Merge New" : "MC-NEW-001";
+        importData(cn, schemaName, queryName, tsvHeader + newKey + updDateVal + "\tImport Test\n", ImportDataCommand.InsertOption.MERGE);
+        selResp = new QueryApiHelper(cn, getProjectName(), schemaName, queryName)
+                .selectRows(null, List.of(new Filter(keyColumnName, newKey)));
+        Assert.assertEquals("beforeInsert should have set " + COUNTRY_FIELD, "Importing TSV",
+                selResp.getRows().getFirst().get(COUNTRY_FIELD));
+
         // Merge via DIB: declared managed column not set by trigger → error
         assertImportError(cn, schemaName, queryName, tsvHeader + updKey + updDateVal + "\tManaged Unhandled\n",
                 ImportDataCommand.InsertOption.MERGE, "declared the managed column");
