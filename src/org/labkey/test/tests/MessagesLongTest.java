@@ -337,7 +337,7 @@ public class MessagesLongTest extends BaseWebDriverTest
         assertTextPresent(RESP2_BODY);
         clickAndWait(Locator.linkWithText("Messages"));
 
-        assertElementPresent(Locator.tag("td").withText("(2" + NBSP + "responses)"));
+        assertElementPresent(Locator.tag("td").withText("(2 responses)"));
 
         log("Create fake user for permissions check");
         _permissionsHelper.enterPermissionsUI();
@@ -447,7 +447,7 @@ public class MessagesLongTest extends BaseWebDriverTest
         clickButton("Delete");
         assertTextNotPresent(RESP1_BODY);
         clickAndWait(Locator.linkWithText("Messages"));
-        assertElementPresent(Locator.tag("td").withText("(2" + NBSP + "responses)"));
+        assertElementPresent(Locator.tag("td").withText("(2 responses)"));
         clickProject(PROJECT_NAME);
         // We now show closed messages by default
         assertTextPresent(MSG2_TITLE);
