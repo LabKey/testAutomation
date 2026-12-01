@@ -710,6 +710,12 @@ public class QueryGrid extends ResponsiveGrid<QueryGrid>
      */
     public String getViewName()
     {
+        // The header re-renders while the grid reloads, so find it again if it goes stale
+        return getWrapper().shortWait().ignoring(StaleElementReferenceException.class).until(_ -> readViewName());
+    }
+
+    private String readViewName()
+    {
         String viewName;
 
         // Unfortunately the view name in the header is not in a separate element. Getting the text from the panel header
