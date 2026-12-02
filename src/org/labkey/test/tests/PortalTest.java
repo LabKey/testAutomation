@@ -39,6 +39,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -111,6 +112,49 @@ public class PortalTest extends BaseWebDriverTest
         siteNavBar.exitPageAdminMode();
 
         verifyWebPartsField(new Object[]{"Messages", "MS2 Runs", "Wiki Table of Contents"});
+    }
+
+    @Test
+    public void testMoveToTopAndBottom()
+    {
+        _containerHelper.createSubfolder(getProjectName(), "moveTest", new String[] {"Messages", "Wiki", "Search"});
+        portalHelper.addBodyWebPart("Messages");
+        portalHelper.addBodyWebPart("Wiki");
+        portalHelper.addBodyWebPart("Search");
+        assertBodyWebPartOrder("Messages", "Wiki", "Search");
+
+        // No reloads between moves, so items rendered disabled must be re-enabled client-side for the later moves to work
+        portalHelper.doInAdminMode(ph -> {
+            new BodyWebPart<>(getDriver(), "Messages").moveToBottom();
+            assertBodyWebPartOrder("Wiki", "Search", "Messages");
+
+            new BodyWebPart<>(getDriver(), "Search").moveDown();
+            assertBodyWebPartOrder("Wiki", "Messages", "Search");
+
+            new BodyWebPart<>(getDriver(), "Search").moveToTop();
+            assertBodyWebPartOrder("Search", "Wiki", "Messages");
+
+            BodyWebPart<?> wiki = new BodyWebPart<>(getDriver(), "Wiki");
+            wiki.moveToTop();
+            assertBodyWebPartOrder("Wiki", "Search", "Messages");
+
+            assertTrue("Move To Top should be disabled for the first web part", wiki.isMoveItemDisabled(WebPart.MOVE_TO_TOP));
+            assertTrue("Move Up should be disabled for the first web part", wiki.isMoveItemDisabled(WebPart.MOVE_UP));
+            assertFalse("Move To Bottom should be enabled for the first web part", wiki.isMoveItemDisabled(WebPart.MOVE_TO_BOTTOM));
+
+            BodyWebPart<?> messages = new BodyWebPart<>(getDriver(), "Messages");
+            assertTrue("Move To Bottom should be disabled for the last web part", messages.isMoveItemDisabled(WebPart.MOVE_TO_BOTTOM));
+            assertTrue("Move Down should be disabled for the last web part", messages.isMoveItemDisabled(WebPart.MOVE_DOWN));
+            assertFalse("Move To Top should be enabled for the last web part", messages.isMoveItemDisabled(WebPart.MOVE_TO_TOP));
+        });
+
+        // Leaving admin mode reloads the page, so this verifies the saved order
+        assertBodyWebPartOrder("Wiki", "Search", "Messages");
+    }
+
+    private void assertBodyWebPartOrder(String... expectedTitles)
+    {
+        assertEquals("Body web part order", List.of(expectedTitles), portalHelper.getBodyWebParts().stream().map(WebPart::getTitle).toList());
     }
 
     /**
