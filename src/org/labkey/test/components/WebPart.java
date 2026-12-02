@@ -34,6 +34,12 @@ import java.util.Arrays;
  */
 public abstract class WebPart<EC extends WebPart.ElementCache> extends WebPartPanel<EC> implements WebDriverWrapper.PageLoadListener
 {
+    public static final String MOVE_TO_TOP = "Move To Top";
+    public static final String MOVE_UP = "Move Up";
+    public static final String MOVE_DOWN = "Move Down";
+    public static final String MOVE_TO_BOTTOM = "Move To Bottom";
+    private static final String MOVE_DISABLED_CLASS = "labkey-btn-default-toolbar-small-disabled";
+
     private final WebDriverWrapper _wDriver;
 
     public WebPart(WebDriver driver, WebElement componentElement)
@@ -93,12 +99,24 @@ public abstract class WebPart<EC extends WebPart.ElementCache> extends WebPartPa
         moveWebPart(true);
     }
 
+    public void moveToTop()
+    {
+        moveWebPart(MOVE_TO_TOP, 0);
+    }
+
+    public void moveToBottom()
+    {
+        moveWebPart(MOVE_TO_BOTTOM, getWebPartIndex() + getFollowingSiblingCount());
+    }
+
     @LogMethod(quiet = true)public void moveWebPart(final boolean down)
     {
-        final int initialIndex = getWebPartIndex();
-        final int expectedIndex = initialIndex + (down ? 1 : -1);
+        moveWebPart(down ? MOVE_DOWN : MOVE_UP, getWebPartIndex() + (down ? 1 : -1));
+    }
 
-        clickMenuItem(false, down ? "Move Down" : "Move Up");
+    private void moveWebPart(String menuItem, int expectedIndex)
+    {
+        clickMenuItem(false, menuItem);
 
         WebDriverWrapper.waitFor(() -> getWebPartIndex() == expectedIndex,
                 "Move WebPart failed", BaseWebDriverTest.WAIT_FOR_JAVASCRIPT);
@@ -108,6 +126,22 @@ public abstract class WebPart<EC extends WebPart.ElementCache> extends WebPartPa
     {
         // Each webpart has an adjacent <br>
         return Locator.xpath(webPartLoc().getLoc().replaceFirst("//", "preceding-sibling::")).findElements(getComponentElement()).size();
+    }
+
+    private int getFollowingSiblingCount()
+    {
+        return Locator.xpath(webPartLoc().getLoc().replaceFirst("//", "following-sibling::")).findElements(getComponentElement()).size();
+    }
+
+    /**
+     * Move items stay enabled as menu entries; a move that can't apply is marked only by a disabled icon class
+     */
+    public boolean isMoveItemDisabled(String menuItem)
+    {
+        WebElement item = getTitleMenu().openMenuTo(menuItem);
+        boolean disabled = Locator.tag("i").findElement(item).getAttribute("class").contains(MOVE_DISABLED_CLASS);
+        closeTitleMenu();
+        return disabled;
     }
 
     public void goToPermissions()
