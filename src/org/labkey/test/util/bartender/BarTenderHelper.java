@@ -94,7 +94,7 @@ public class BarTenderHelper
 
     public String getMockServerHost()
     {
-        return "http://localhost:" + mockServer.getLocalPort() + "/" + MOCK_SERVER_CONTEXT_PATH;
+        return "https://localhost:" + mockServer.getLocalPort() + "/" + MOCK_SERVER_CONTEXT_PATH;
     }
 
     public static void cleanup()
