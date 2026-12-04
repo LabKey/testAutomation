@@ -172,7 +172,6 @@ public class SampleTypeLookupDisplayColumnTest extends BaseWebDriverTest
                 "  </table>\n" +
                 "</tables>";
         var sourceQueryPage = SourceQueryPage.beginAt(this, getProjectName(), "samples", TEST_LOOKUP_SAMPLETYPE);
-        sourceQueryPage.waitForElement(Locator.id("query-editor-panel"));
         sourceQueryPage
                 .setMetadataXml(xmlMetaData)
                 .clickSaveAndFinish();

@@ -29,11 +29,13 @@ import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.DataRegionTable.DataRegionFinder;
 import org.labkey.test.util.PortalHelper;
 import org.labkey.test.util.WikiHelper;
+import org.labkey.test.pages.query.SourceQueryPage;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 @Category({Daily.class})
@@ -116,17 +118,17 @@ public class ButtonCustomizationTest extends BaseWebDriverTest
         clickAndWait(Locator.linkWithText("edit metadata"));
         // wait for the domain editor to appear:
         clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
         setCodeEditorValue("metadataText", getMetadataXML(true));
         clickButton("Save", 0);
         waitForText(WAIT_FOR_JAVASCRIPT, "Saved");
-        _ext4Helper.clickExt4Tab("Source");
-        assertElementPresent(Locator.tagWithClass("div", "labkey-customview-message").withText("This query is not editable"));
-        clickButton("Execute Query", 0);
+        SourceQueryPage sourcePage = new SourceQueryPage(getDriver()).viewSource();
+        assertFalse("Metadata-only query should not be editable", sourcePage.isEditable());
+        clickButton("Execute", 0);
         waitForText(WAIT_FOR_JAVASCRIPT, "Seattle");
         assertButtonPresent(METADATA_OVERRIDE_BUTTON);
-        _ext4Helper.clickExt4Tab("Source");
-        clickButton("Done");
+        beginAt(WebTestHelper.buildURL("query", PROJECT_NAME, "executeQuery",
+                Map.of("schemaName", "lists", "query.queryName", "Cities")));
         assertButtonPresent(METADATA_OVERRIDE_BUTTON);
 
         assertElementPresent(Locator.tagWithAttribute("a", "data-original-title","Insert data"));
@@ -137,13 +139,14 @@ public class ButtonCustomizationTest extends BaseWebDriverTest
         waitForText(10000, "edit metadata");
         clickAndWait(Locator.linkWithText("edit metadata"));
         clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
         setCodeEditorValue("metadataText", getMetadataXML(false));
         clickButton("Save", 0);
-        waitForElement(Locator.id("status").withText("Saved"));
-        _ext4Helper.clickExt4Tab("Source");
-        assertElementPresent(Locator.tagWithClass("div", "labkey-customview-message").withText("This query is not editable"));
-        clickButton("Done");
+        waitForElement(SourceQueryPage.Locators.savedAlert);
+        sourcePage = new SourceQueryPage(getDriver()).viewSource();
+        assertFalse("Metadata-only query should not be editable", sourcePage.isEditable());
+        beginAt(WebTestHelper.buildURL("query", PROJECT_NAME, "executeQuery",
+                Map.of("schemaName", "lists", "query.queryName", "Cities")));
         verifyMetadataButtons();
 
         // Create a wiki page to hold a query webpart with JavaScript-based button customization:

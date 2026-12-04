@@ -315,7 +315,7 @@ public class SimpleModuleTest extends BaseWebDriverTest
         clickAndWait(Locator.linkWithText("edit metadata"));
         // wait for the domain editor to appear:
         clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
         setCodeEditorValue("metadataText", XML_METADATA_CUSTOM_QUERY);
         clickButton("Save & Finish");
 
@@ -1685,7 +1685,7 @@ public class SimpleModuleTest extends BaseWebDriverTest
         clickAndWait(Locator.linkWithText("edit metadata"));
         // wait for the domain editor to appear:
         clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
 
         String XML_METADATA = "<tables xmlns=\"http://labkey.org/data/xml\"> \n" +
                 "  <table tableName=\"" + tableName + "\" tableDbType=\"TABLE\">\n" +
