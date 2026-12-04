@@ -291,8 +291,6 @@ public class RlabkeyTest extends BaseWebDriverTest
                             .replaceAll("\n +", "\n")
                             .replaceAll("%baseUrl%", WebTestHelper.getBaseURL())
                             .replaceAll("%projectName%", getProjectName());
-                    if (WebTestHelper.getBaseURL().startsWith("https")) // Allow self-signed certificate
-                        testScript = testScript.replace("library(Rlabkey)", "library(Rlabkey)\nlabkey.acceptSelfSignedCerts()");
                     for (String key : scriptReplacements.keySet())
                     {
                         String token = "%" + key + "%";
