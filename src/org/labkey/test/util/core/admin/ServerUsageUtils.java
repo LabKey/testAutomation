@@ -54,6 +54,15 @@ public class ServerUsageUtils
             throw new NoSuchElementException("Server metrics for " + module + " module do not exist. Found: " + modules.keySet());
     }
 
+    /** @return module name to exception message for each module whose usage metrics provider threw */
+    public static Map<String, Object> getUsageMetricsErrors(Connection connection) throws IOException, CommandException
+    {
+        Map<String, Object> modules = JSONUtils.getProperty("jsonMetrics.modules", getUsageReportJson(connection));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> errors = (Map<String, Object>) modules.get("_ModuleUsageReportingErrors");
+        return errors == null ? Map.of() : errors;
+    }
+
     public static long getModuleMetricValue(Connection connection, String module, String metricPath) throws IOException, CommandException
     {
         Map<String, Object> metrics = getModuleMetrics(connection, module);
