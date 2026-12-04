@@ -2421,10 +2421,10 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
         return new SourceQueryPage(getDriver());
     }
 
-    public void editQueryProperties(String schemaName, String queryName)
+    /** Query properties are edited in the query editor; the old properties page redirects there. */
+    public SourceQueryPage editQueryProperties(String schemaName, String queryName)
     {
-        String url = WebTestHelper.buildRelativeUrl("query", getCurrentContainerPath(), "propertiesQuery", Map.of("schemaName", schemaName, "query.queryName", queryName));
-        beginAt(url);
+        return SourceQueryPage.beginAt(this, schemaName, queryName);
     }
 
     public void createNewQuery(String schemaName)
@@ -2453,23 +2453,16 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
     {
         SourceQueryPage sourcePage = createQuery(container, name, schemaName);
         sourcePage.setSource(sql);
-        setCodeEditorValue("queryText", sql);
         if (xml != null)
         {
             sourcePage.setMetadataXml(xml);
         }
-        sourcePage.clickSave(); // This seems very slow... maybe clickSaveAndFinish() instead?
-        if (inheritable || !StringUtils.isEmpty(description))
-        {
-            String queryURL = buildURL("query", getProjectName(), "begin",  Map.of("schemaName", schemaName));
-            beginAt(queryURL);
-            editQueryProperties(schemaName, name);
-            if (inheritable)
-                selectOptionByValue(Locator.name("inheritable"), "true");
-            if (description != null)
-                setFormElement(Locator.tagWithName("textarea", "description"), description);
-            clickButton("Save");
-        }
+        // The editor saves the source and the properties together, so this no longer needs a second round trip.
+        if (inheritable)
+            sourcePage.setInheritable(true);
+        if (!StringUtils.isEmpty(description))
+            sourcePage.setDescription(description);
+        sourcePage.clickSave();
     }
 
     @NotNull

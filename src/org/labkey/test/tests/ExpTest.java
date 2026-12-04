@@ -31,6 +31,7 @@ import org.labkey.test.pages.core.admin.BaseSettingsPage.DATE_FORMAT;
 import org.labkey.test.pages.query.QueryMetadataEditorPage;
 import org.labkey.test.params.FieldDefinition;
 import org.labkey.test.util.PortalHelper;
+import org.labkey.test.pages.query.SourceQueryPage;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -121,7 +122,7 @@ public class ExpTest extends BaseWebDriverTest
                 substring(Datas.DataFileUrl, 0, 7) AS DataFileUrlPrefix,
                 Datas.Created AS Created
                 FROM Datas""");
-        _ext4Helper.clickExt4Tab("Data");
+        new SourceQueryPage(getDriver()).viewData();
 
         // Check that it contains the date format we expect
         DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd");
@@ -131,9 +132,9 @@ public class ExpTest extends BaseWebDriverTest
         assertTrue("Exp.data records are not as expected", textCount == 5*2 || textCount == 7*2);
 
         // Edit the metadata to use a special date format
-        _ext4Helper.clickExt4Tab("Source");
+        new SourceQueryPage(getDriver()).viewSource();
         clickButton("Save", 0);
-        waitForElement(Locator.css(".labkey-status-info").withText("Saved"));
+        waitForElement(SourceQueryPage.Locators.savedAlert);
         clickButton("Edit Metadata", 6000);
         QueryMetadataEditorPage designerPage = new QueryMetadataEditorPage(getDriver());
 
@@ -145,11 +146,11 @@ public class ExpTest extends BaseWebDriverTest
 
         // Verify that it ended up in the XML version of the metadata
         designerPage.clickEditSource();
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
         assertTextPresent("<columnTitle>editedCreated</columnTitle>", "<formatString>ddMMMyyyy HH:mm</formatString>");
 
         // Run it and see if we used the format correctly
-        _ext4Helper.clickExt4Tab("Data");
+        new SourceQueryPage(getDriver()).viewData();
         waitForText(WAIT_FOR_JAVASCRIPT, "editedCreated");
         dateFormat = new SimpleDateFormat("ddMMMyyyy");
         waitForText(WAIT_FOR_JAVASCRIPT, dateFormat.format(importDate));

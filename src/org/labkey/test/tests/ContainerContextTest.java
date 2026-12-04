@@ -47,6 +47,7 @@ import org.labkey.test.util.RReportHelper;
 import org.labkey.test.util.TestDataGenerator;
 import org.labkey.test.util.WikiHelper;
 import org.labkey.test.util.WorkbookHelper;
+import org.labkey.test.pages.query.SourceQueryPage;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -483,10 +484,10 @@ public class ContainerContextTest extends BaseWebDriverTest
         clickAndWait(Locator.linkWithText("edit metadata"));
         waitForText(10000, "Label");
         clickButton("Edit Source", WAIT_FOR_PAGE);
-        _ext4Helper.clickExt4Tab("XML Metadata");
+        new SourceQueryPage(getDriver()).viewMetadata();
         setCodeEditorValue("metadataText", xml);
         clickButton("Save", 0);
-        waitForElement(Locator.id("status").withText("Saved"), WAIT_FOR_JAVASCRIPT);
+        waitForElement(SourceQueryPage.Locators.savedAlert, WAIT_FOR_JAVASCRIPT);
     }
 
     @LogMethod
