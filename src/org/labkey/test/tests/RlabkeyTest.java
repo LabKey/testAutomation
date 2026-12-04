@@ -291,6 +291,9 @@ public class RlabkeyTest extends BaseWebDriverTest
                             .replaceAll("\n +", "\n")
                             .replaceAll("%baseUrl%", WebTestHelper.getBaseURL())
                             .replaceAll("%projectName%", getProjectName());
+                    // TeamCity agents trust their test server cert; dev machines might not
+                    if (WebTestHelper.getBaseURL().startsWith("https") && !TestProperties.isTestRunningOnTeamCity())
+                        testScript = testScript.replace("library(Rlabkey)", "library(Rlabkey)\nlabkey.acceptSelfSignedCerts()");
                     for (String key : scriptReplacements.keySet())
                     {
                         String token = "%" + key + "%";
