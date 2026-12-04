@@ -28,6 +28,7 @@ import org.labkey.test.pages.query.SourceQueryPage;
 import org.labkey.test.params.FieldDefinition;
 import org.labkey.test.params.experiment.SampleTypeDefinition;
 import org.labkey.test.params.list.IntListDefinition;
+import org.labkey.test.util.DataRegionTable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -334,7 +335,64 @@ public class QueryMetadataTest extends BaseWebDriverTest
         sourcePage.setMetadataXml(xml);
         checker().withScreenshot("validation-error")
                 .verifyEquals("expecting a validation error for the unsupported multi value type",
-                        "Failed to Save: Column : \"fakeMVFK\" has an invalid fkMultiValued value : \"unsupported\" is not supported.", sourcePage.clickSaveExpectingError());
+                        "Column : \"fakeMVFK\" has an invalid fkMultiValued value : \"unsupported\" is not supported.", sourcePage.clickSaveExpectingError());
+    }
+
+    /**
+     * The metadata editor's Edit Source button appends a #metadata fragment so the editor opens on XML Metadata.
+     * A built-in table is the case that matters: its SQL is read-only, so landing on SQL Source strands the user on
+     * a pane they cannot use.
+     */
+    @Test
+    public void testEditSourceFromMetadataEditorOpensXmlTab()
+    {
+        SourceQueryPage sourcePage = QueryMetadataEditorPage
+                .beginAt(this, getProjectName(), "assay.General." + TEST_ASSAY, "Data")
+                .clickEditSource();
+
+        checker().withScreenshot("edit-source-landing-tab")
+                .verifyEquals("Edit Source from the metadata editor should open on the XML Metadata tab",
+                        "xmlMetadata", sourcePage.getActiveTab());
+    }
+
+    @Test
+    public void testUrlFragmentSelectsTab()
+    {
+        checker().verifyEquals("#metadata should open the XML Metadata tab", "xmlMetadata",
+                openWithFragment("metadata").getActiveTab());
+
+        checker().verifyEquals("#source should open the SQL Source tab", "sqlSource",
+                openWithFragment("source").getActiveTab());
+
+        // Anything the editor doesn't recognize falls back rather than leaving no tab selected.
+        checker().verifyEquals("an unknown fragment should fall back to SQL Source", "sqlSource",
+                openWithFragment("bogus").getActiveTab());
+    }
+
+    /**
+     * Changing only the fragment of the current URL doesn't reload the page, and the fragment is read on mount, so
+     * each case has to arrive from somewhere else.
+     */
+    private SourceQueryPage openWithFragment(String fragment)
+    {
+        goToProjectHome();
+        return SourceQueryPage.beginAtHash(this, getProjectName(), "lists", TEST_LIST, fragment);
+    }
+
+    /**
+     * #data opens the tab without anything having switched to it, so the editor has to run the query itself. The
+     * grid, not the tab, is the assertion: selecting the tab and showing nothing is the failure mode.
+     */
+    @Test
+    public void testDataFragmentRunsThePreview()
+    {
+        SourceQueryPage sourcePage = openWithFragment("data");
+
+        checker().verifyEquals("#data should open the Preview Data tab", "previewData", sourcePage.getActiveTab());
+        // The grid rendering at all is the assertion; the list is empty, so its row count proves nothing.
+        assertThat(DataRegionTable.DataRegion(getDriver()).waitFor())
+                .as("the preview should have run on load rather than leaving the pane empty")
+                .isNotNull();
     }
 
     @Override

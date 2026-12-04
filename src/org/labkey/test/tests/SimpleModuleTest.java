@@ -51,6 +51,7 @@ import org.labkey.test.components.html.SiteNavBar;
 import org.labkey.test.pages.core.admin.BaseSettingsPage;
 import org.labkey.test.pages.core.admin.LookAndFeelSettingsPage;
 import org.labkey.test.pages.core.admin.ProjectSettingsPage;
+import org.labkey.test.pages.query.SourceQueryPage;
 import org.labkey.test.pages.query.ExecuteQueryPage;
 import org.labkey.test.pages.study.DatasetDesignerPage;
 import org.labkey.test.params.FieldDefinition;
@@ -842,9 +843,7 @@ public class SimpleModuleTest extends BaseWebDriverTest
         clickAndWait(Locator.linkWithText("edit metadata"));
         // wait for the domain editor to appear:
         clickButton("Edit Source", defaultWaitForPage);
-        _ext4Helper.clickExt4Tab("XML Metadata");
-        setCodeEditorValue("metadataText", metadata);
-        clickButton("Save & Finish");
+        new SourceQueryPage(getDriver()).setMetadataXml(metadata).clickSaveAndFinish();
     }
 
     private void validateThumbnails(String thumbnailImage, @Nullable String thumbnailWidth, boolean hasPopup, String popupImage, @Nullable String popupWidth)
