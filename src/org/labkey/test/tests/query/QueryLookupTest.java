@@ -117,7 +117,7 @@ public class QueryLookupTest extends BaseWebDriverTest
         // Issue 53846: Character limit on query property limit throws unhandled exception
         String queryURL = buildURL("query", getProjectName(), "begin", Map.of("schemaName", "lists"));
         beginAt(queryURL);
-        editQueryProperties("lists", queryName)
+        editQuerySourceAndProperties("lists", queryName)
                 .setDescription(TestDataGenerator.randomString(300))
                 .clickSave();
 

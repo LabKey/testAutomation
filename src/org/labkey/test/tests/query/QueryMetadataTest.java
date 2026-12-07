@@ -20,6 +20,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.test.BaseWebDriverTest;
+import org.labkey.test.Locator;
 import org.labkey.test.categories.Daily;
 import org.labkey.test.components.domain.DomainFieldRow;
 import org.labkey.test.pages.core.admin.BaseSettingsPage.DATE_FORMAT;
@@ -393,6 +394,34 @@ public class QueryMetadataTest extends BaseWebDriverTest
         assertThat(DataRegionTable.DataRegion(getDriver()).waitFor())
                 .as("the preview should have run on load rather than leaving the pane empty")
                 .isNotNull();
+    }
+
+    /**
+     * The Schema Browser's way into the editor, renamed from "edit source" when query properties moved into it.
+     * Nothing else in the suite clicks that link -- every other test navigates straight to the URL -- so a rename
+     * or a broken link would go unnoticed. The companion "edit properties" link was removed at the same time.
+     */
+    @Test
+    public void testSchemaBrowserEditQueryLink()
+    {
+        String queryName = "editQueryLinkTest";
+        // The links only render for a user-defined query the current user can edit; a list is a built-in table.
+        createQuery(getProjectName(), queryName, "lists",
+                "SELECT " + TEST_LIST + ".Key FROM " + TEST_LIST, null, false);
+
+        goToSchemaBrowser();
+        selectQuery("lists", queryName);
+        waitForText("edit query");
+
+        checker().verifyFalse("'edit properties' should be gone; query properties are edited in the query editor",
+                isElementPresent(Locator.linkWithText("edit properties")));
+
+        clickAndWait(Locator.linkWithText("edit query"));
+        SourceQueryPage sourceQueryPage = new SourceQueryPage(getDriver());
+        checker().withScreenshot("edit-query-link")
+                .verifyEquals("'edit query' should open the editor on SQL Source", "sqlSource",
+                        sourceQueryPage.getActiveTab());
+        checker().verifyEquals("'edit query' opened the wrong query", queryName, sourceQueryPage.getName());
     }
 
     @Override

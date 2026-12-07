@@ -2414,15 +2414,7 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
         return new DataRegionTable("query", this);
     }
 
-    public SourceQueryPage editQuerySource(String schemaName, String queryName)
-    {
-        selectQuery(schemaName, queryName);
-        clickAndWait(Locator.linkContainingText("edit source"));
-        return new SourceQueryPage(getDriver());
-    }
-
-    /** Query properties are edited in the query editor; the old properties page redirects there. */
-    public SourceQueryPage editQueryProperties(String schemaName, String queryName)
+    public SourceQueryPage editQuerySourceAndProperties(String schemaName, String queryName)
     {
         return SourceQueryPage.beginAt(this, schemaName, queryName);
     }
@@ -2457,7 +2449,6 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
         {
             sourcePage.setMetadataXml(xml);
         }
-        // The editor saves the source and the properties together, so this no longer needs a second round trip.
         if (inheritable)
             sourcePage.setInheritable(true);
         if (!StringUtils.isEmpty(description))
