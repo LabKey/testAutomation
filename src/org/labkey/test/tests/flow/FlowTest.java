@@ -124,7 +124,7 @@ public class FlowTest extends BaseFlowTest
 
         createQuery(getContainerPath(), query1, "flow", querySql, null, false);
 
-        clickButton("Execute Query", 0);
+        clickButton("Execute", 0);
         waitForText(WAIT_FOR_JAVASCRIPT, "No data to show.");
     }
 

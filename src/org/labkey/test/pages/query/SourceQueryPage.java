@@ -26,6 +26,7 @@ import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -247,6 +248,22 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     public void clickCancel()
     {
         clickAndWait(elementCache().cancelButton);
+    }
+
+    /** The parse errors listed under the code. The banner only says there were some; these carry the message. */
+    public List<String> getParseErrors()
+    {
+        return Locator.tagWithClass("ul", "query-editor__errors").append(Locator.tag("li"))
+                .findElements(getDriver()).stream().map(WebElement::getText).toList();
+    }
+
+    /** False when the SQL pane is read-only, which the editor explains in the pane as the ExtJS editor did. */
+    public boolean isSourceEditable()
+    {
+        viewSource();
+        return !Locators.pane("sqlSource")
+                .append(Locator.tagWithClass("div", "query-editor__pane-message"))
+                .existsIn(getDriver());
     }
 
     public boolean isEditable()

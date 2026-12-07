@@ -146,8 +146,13 @@ public class ExpTest extends BaseWebDriverTest
 
         // Verify that it ended up in the XML version of the metadata
         designerPage.clickEditSource();
-        new SourceQueryPage(getDriver()).viewMetadata();
-        assertTextPresent("<columnTitle>editedCreated</columnTitle>", "<formatString>ddMMMyyyy HH:mm</formatString>");
+        // Read the document through the editor rather than the page: CodeMirror only renders the visible
+        // viewport, so assertTextPresent misses anything scrolled out of view.
+        String metadataXml = new SourceQueryPage(getDriver()).getMetadataXml();
+        assertTrue("Column title missing from metadata: " + metadataXml,
+                metadataXml.contains("<columnTitle>editedCreated</columnTitle>"));
+        assertTrue("Format string missing from metadata: " + metadataXml,
+                metadataXml.contains("<formatString>ddMMMyyyy HH:mm</formatString>"));
 
         // Run it and see if we used the format correctly
         new SourceQueryPage(getDriver()).viewData();

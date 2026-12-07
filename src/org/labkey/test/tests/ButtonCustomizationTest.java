@@ -123,7 +123,7 @@ public class ButtonCustomizationTest extends BaseWebDriverTest
         clickButton("Save", 0);
         waitForText(WAIT_FOR_JAVASCRIPT, "Saved");
         SourceQueryPage sourcePage = new SourceQueryPage(getDriver()).viewSource();
-        assertFalse("Metadata-only query should not be editable", sourcePage.isEditable());
+        assertFalse("Metadata-only query should not be editable", sourcePage.isSourceEditable());
         clickButton("Execute", 0);
         waitForText(WAIT_FOR_JAVASCRIPT, "Seattle");
         assertButtonPresent(METADATA_OVERRIDE_BUTTON);
@@ -144,7 +144,7 @@ public class ButtonCustomizationTest extends BaseWebDriverTest
         clickButton("Save", 0);
         waitForElement(SourceQueryPage.Locators.savedAlert);
         sourcePage = new SourceQueryPage(getDriver()).viewSource();
-        assertFalse("Metadata-only query should not be editable", sourcePage.isEditable());
+        assertFalse("Metadata-only query should not be editable", sourcePage.isSourceEditable());
         beginAt(WebTestHelper.buildURL("query", PROJECT_NAME, "executeQuery",
                 Map.of("schemaName", "lists", "query.queryName", "Cities")));
         verifyMetadataButtons();

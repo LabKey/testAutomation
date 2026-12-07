@@ -720,7 +720,7 @@ public class LinkedSchemaTest extends BaseWebDriverTest
 
         log("** Applying metadata to " + QUERY_NAME + " in linked schema container");
         sourceQueryPage = SourceQueryPage.beginAt(this, PROJECT_NAME + "/" + TARGET_FOLDER, A_PEOPLE_SCHEMA_NAME, QUERY_NAME);
-        assertFalse("Linked-schema query should not be editable", sourceQueryPage.isEditable());
+        assertFalse("Linked-schema query should not be editable", sourceQueryPage.isSourceEditable());
         sourceQueryPage.setMetadataXml(A_PEOPLE_QUERY_METADATA_OVERRIDE);
         sourceQueryPage.clickSaveAndFinish();
     }
