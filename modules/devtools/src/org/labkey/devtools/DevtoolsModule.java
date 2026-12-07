@@ -18,6 +18,7 @@ package org.labkey.devtools;
 
 import org.jetbrains.annotations.NotNull;
 import org.labkey.api.exp.property.Domain;
+import org.labkey.api.mcp.McpService;
 import org.labkey.api.module.CodeOnlyModule;
 import org.labkey.api.module.ModuleContext;
 import org.labkey.api.security.AuthenticationManager;
@@ -39,6 +40,8 @@ import java.util.function.Supplier;
 public class DevtoolsModule extends CodeOnlyModule
 {
     static final String NAME = "DeveloperTools";
+    // Sent by LabKey Assistant tests to check that a prompt resource reaches the model
+    private static final String ASSISTANT_TEST_CONTEXT_KEY = "devtools-assistant-test";
 
     @Override
     public String getName()
@@ -76,6 +79,7 @@ public class DevtoolsModule extends CodeOnlyModule
     @Override
     public void doStartup(ModuleContext moduleContext)
     {
+        McpService.get().registerPromptResource(ASSISTANT_TEST_CONTEXT_KEY, "org/labkey/devtools/prompts/assistant-test.md");
     }
 
     @Override
