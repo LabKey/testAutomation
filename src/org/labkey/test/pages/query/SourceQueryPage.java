@@ -29,13 +29,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Page wrapper for 'QueryController.SourceQueryAction'.
- * <p>
- * The editor is a React app; the tabs are addressed by their data-event-key rather than their generated ids, which
- * carry a per-mount prefix. The code editors are still driven through LABKEY.CodeMirror, as every other code editor
- * on the server is.
- */
 public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 {
     private static final String SQL_EDITOR_ID = "queryText";
