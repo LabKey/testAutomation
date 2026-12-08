@@ -57,6 +57,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -174,26 +175,20 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
     @Test
     public void testWiki() throws Exception
     {
-        String entityId = getParent("Wiki", WIKI_FILE);
-        verifyDownload(WebTestHelper.buildURL("wiki", getProjectName(), "download", Map.of("entityId", entityId, "name", SHARED_FILE)), SHARED_BYTES);
-        verifyDownload(WebTestHelper.buildURL("wiki", getProjectName(), "download", Map.of("entityId", entityId, "name", WIKI_FILE)), text(WIKI_FILE));
+        verifyDownloads("wiki", Map.of("entityId", getParent("Wiki", WIKI_FILE)), WIKI_FILE);
     }
 
     @Test
     public void testMessage() throws Exception
     {
-        String entityId = getParent("Announcement", MESSAGE_FILE);
-        verifyDownload(WebTestHelper.buildURL("announcements", getProjectName(), "download", Map.of("entityId", entityId, "name", SHARED_FILE)), SHARED_BYTES);
-        verifyDownload(WebTestHelper.buildURL("announcements", getProjectName(), "download", Map.of("entityId", entityId, "name", MESSAGE_FILE)), text(MESSAGE_FILE));
+        verifyDownloads("announcements", Map.of("entityId", getParent("Announcement", MESSAGE_FILE)), MESSAGE_FILE);
     }
 
     @Test
     public void testIssueComment() throws Exception
     {
         Object issueId = selectRow("issues", ISSUE_LIST, "Title", ISSUE_TITLE).get("IssueId");
-        String entityId = getParent("IssueComment", ISSUE_FILE);
-        for (Map.Entry<String, byte[]> file : Map.of(SHARED_FILE, SHARED_BYTES, ISSUE_FILE, text(ISSUE_FILE)).entrySet())
-            verifyDownload(WebTestHelper.buildURL("issues", getProjectName(), "download", Map.of("issueId", issueId, "entityId", entityId, "name", file.getKey())), file.getValue());
+        verifyDownloads("issues", Map.of("issueId", issueId, "entityId", getParent("IssueComment", ISSUE_FILE)), ISSUE_FILE);
     }
 
     @Test
@@ -220,8 +215,7 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
     @Test
     public void testReport() throws Exception
     {
-        String entityId = getParent("Report", SHARED_FILE);
-        verifyDownload(WebTestHelper.buildURL("reports", getProjectName(), "download", Map.of("entityId", entityId, "name", SHARED_FILE)), SHARED_BYTES);
+        verifyDownloads("reports", Map.of("entityId", getParent("Report", SHARED_FILE)));
     }
 
     @Test
@@ -350,6 +344,19 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         List<Map<String, Object>> rows = selectRows("core", "Attachments", List.of("Parent"), new Filter("ParentType", parentType), new Filter("Name", name));
         checker().fatal().verifyEquals(parentType + " attachments named " + name, 1, rows.size());
         return (String) rows.getFirst().get("Parent");
+    }
+
+    /** Downloads SHARED_FILE and each of the parent's own files through the controller's download action */
+    private void verifyDownloads(String controller, Map<String, Object> params, String... ownFiles)
+    {
+        Map<String, byte[]> files = new LinkedHashMap<>(Map.of(SHARED_FILE, SHARED_BYTES));
+        for (String ownFile : ownFiles)
+            files.put(ownFile, text(ownFile));
+        files.forEach((name, contents) -> {
+            Map<String, Object> urlParams = new HashMap<>(params);
+            urlParams.put("name", name);
+            verifyDownload(WebTestHelper.buildURL(controller, getProjectName(), "download", urlParams), contents);
+        });
     }
 
     private void verifyDownload(String url, byte[] expected)
