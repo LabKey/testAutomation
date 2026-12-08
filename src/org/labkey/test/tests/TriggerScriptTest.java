@@ -738,11 +738,19 @@ public class TriggerScriptTest extends BaseWebDriverTest
         String strDateVal = requiresDate ? "\t" + setupResp.getRows().get(1).get("Date") : "";
         String srrDateVal = requiresDate ? "\t" + setupResp.getRows().get(2).get("Date") : "";
 
-        // Merge via DIB: trigger sets managed column → success
+        // Merge via DIB: MERGE into an existing row fires beforeUpdate, which sets managed column → success
         importData(cn, schemaName, queryName, tsvHeader + updKey + updDateVal + "\tManaged Merge\n", ImportDataCommand.InsertOption.MERGE);
         SelectRowsResponse selResp = new QueryApiHelper(cn, getProjectName(), schemaName, queryName)
                 .selectRows(null, List.of(new Filter(keyColumnName, updKey)));
         Assert.assertEquals("Trigger should have set " + COUNTRY_FIELD, "MANAGED-MERGE",
+                selResp.getRows().getFirst().get(COUNTRY_FIELD));
+
+        // Merge via DIB: MERGE of a new key fires beforeInsert, not beforeUpdate
+        String newKey = dispatchIsKey ? "MC Merge New" : "MC-NEW-001";
+        importData(cn, schemaName, queryName, tsvHeader + newKey + updDateVal + "\tImport Test\n", ImportDataCommand.InsertOption.MERGE);
+        selResp = new QueryApiHelper(cn, getProjectName(), schemaName, queryName)
+                .selectRows(null, List.of(new Filter(keyColumnName, newKey)));
+        Assert.assertEquals("beforeInsert should have set " + COUNTRY_FIELD, "Importing TSV",
                 selResp.getRows().getFirst().get(COUNTRY_FIELD));
 
         // Merge via DIB: declared managed column not set by trigger → error
@@ -751,7 +759,7 @@ public class TriggerScriptTest extends BaseWebDriverTest
 
         // Merge via DIB: structural add error — trigger adds undeclared column → error
         assertImportError(cn, schemaName, queryName, tsvHeader + strKey + strDateVal + "\tManaged Struct\n",
-                ImportDataCommand.InsertOption.MERGE, "attempted to add: 'undeclaredInsertCol'");
+                ImportDataCommand.InsertOption.MERGE, "attempted to add: 'undeclaredUpdateCol'");
 
         // Merge via DIB: structural remove error — trigger deletes column → error
         assertImportError(cn, schemaName, queryName, tsvHeader + srrKey + srrDateVal + "\tManaged Struct Remove\n",

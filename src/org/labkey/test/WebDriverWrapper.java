@@ -409,9 +409,6 @@ public abstract class WebDriverWrapper implements WrapsDriver
                     // TODO: Issue 38785: dom.disable_beforeunload FireFox preference is causing numerous test failures
                     // profile.setPreference("dom.disable_beforeunload", false);
 
-                    profile.setAcceptUntrustedCertificates(true);
-                    profile.setAssumeUntrustedCertificateIssuer(false);
-
                     FirefoxOptions capabilities = new FirefoxOptions();
                     capabilities.setProfile(profile);
                     capabilities.setLogLevel(FirefoxDriverLogLevel.WARN);
