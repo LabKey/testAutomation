@@ -64,6 +64,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 
 /**
  * Validates attachment deduplication (core-26.017-26.018.sql). Setup attaches files of known content to each common
@@ -151,8 +152,11 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         new MultipartCommand("reports", "createAttachmentReport", true).field("viewName", REPORT_NAME).field("attachmentType", "local").field("shared", "true")
             .file("file", SHARED_FILE, SHARED_BYTES)
             .execute(cn, getProjectName());
+        // View actions redisplay a rejected form with a 200, so confirm each one took effect
+        assertEquals("Report attachments named " + SHARED_FILE, 1, selectRows("core", "Attachments", List.of("Parent"), new Filter("ParentType", "Report"), new Filter("Name", SHARED_FILE)).size());
 
         new MultipartCommand("admin", "resources", true).file("logoImage", "logo.png", LOGO_BYTES, ContentType.IMAGE_PNG).execute(cn, getProjectName());
+        assertArrayEquals("Project logo", LOGO_BYTES, fetch(logoUrl()));
 
         AVATAR_USER.create(this);
         new MultipartCommand("user", "updateUserDetails", false).field("userId", String.valueOf(AVATAR_USER.getUserId())).field("merge", "true")
@@ -223,7 +227,12 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
     @Test
     public void testProjectLogo()
     {
-        verifyDownload(WebTestHelper.getBaseURL() + "/" + EscapeUtil.encodeUriPath(getProjectName()) + "/logo.image", LOGO_BYTES);
+        verifyDownload(logoUrl(), LOGO_BYTES);
+    }
+
+    private String logoUrl()
+    {
+        return WebTestHelper.getBaseURL() + "/" + EscapeUtil.encodeUriPath(getProjectName()) + "/logo.image";
     }
 
     // The server stores a re-rendered thumbnail, not the uploaded bytes
@@ -352,18 +361,27 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
 
     private byte[] download(String url)
     {
-        String absoluteUrl = url.startsWith("/") ? WebTestHelper.getBaseUrlWithoutContextPath() + url : url;
-        try (CloseableHttpClient client = WebTestHelper.getHttpClient())
+        try
         {
-            return client.execute(new HttpGet(absoluteUrl), response -> {
-                checker().verifyEquals("Download status for " + absoluteUrl, HttpStatus.SC_OK, response.getCode());
-                return response.getEntity().getContent().readAllBytes();
-            });
+            return fetch(url);
         }
         catch (Exception e)
         {
             checker().recordError(e);
             return null;
+        }
+    }
+
+    private static byte[] fetch(String url) throws IOException
+    {
+        String absoluteUrl = url.startsWith("/") ? WebTestHelper.getBaseUrlWithoutContextPath() + url : url;
+        try (CloseableHttpClient client = WebTestHelper.getHttpClient())
+        {
+            return client.execute(new HttpGet(absoluteUrl), response -> {
+                if (response.getCode() != HttpStatus.SC_OK)
+                    throw new IOException("Download status for " + absoluteUrl + ": " + response.getCode());
+                return response.getEntity().getContent().readAllBytes();
+            });
         }
     }
 
