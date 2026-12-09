@@ -36,8 +36,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     private static final String SQL_EDITOR_ID = "queryText";
     private static final String METADATA_EDITOR_ID = "metadataText";
 
-    /** Tracks what the editor's own re-run condition tracks: whether the source changed since the last preview. */
-    private boolean previewStale = true;
+    private static final String SQL_SOURCE_TAB = "sqlSource";
+    private static final String PREVIEW_DATA_TAB = "previewData";
+    private static final String XML_METADATA_TAB = "xmlMetadata";
 
     public SourceQueryPage(WebDriver driver)
     {
@@ -92,7 +93,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public SourceQueryPage viewSource()
     {
-        selectTab("sqlSource");
+        selectTab(SQL_SOURCE_TAB);
         return this;
     }
 
@@ -100,7 +101,6 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     {
         viewSource();
         setCodeEditorValue(SQL_EDITOR_ID, sql);
-        previewStale = true;
         return this;
     }
 
@@ -111,7 +111,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     }
 
     /**
-     * Select "Preview Data". Assumes that data region will refresh.
+     * Run the current source and show "Preview Data".
      * @return the previewed grid
      */
     public DataRegionTable viewData()
@@ -121,38 +121,32 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public DataRegionTable viewData(Duration timeout)
     {
-        // The editor re-runs the preview only when the source changed since the last run, so waiting for a fresh
-        // update signal on a tab switch that reuses the rendered grid would hang until the timeout.
-        if (previewStale)
-        {
-            doAndWaitForPageSignal(this::clickDataTab, DataRegion.UPDATE_SIGNAL, new WebDriverWait(getDriver(), timeout));
-            previewStale = false;
-        }
-        else
-        {
-            clickDataTab();
-        }
-        return DataRegionTable.DataRegion(getDriver()).waitFor();
-    }
-
-    private void clickDataTab()
-    {
-        selectTab("previewData");
+        // Executing rather than just selecting the tab: the editor re-runs the preview only when the source
+        // changed since its last run, so selecting it may emit no update signal to wait for (hanging until the
+        // timeout) or quietly leave the previous run's grid in place. A run always produces a fresh one.
+        return clickExecute(timeout);
     }
 
     /** Run the current source and switch to "Preview Data". */
     public DataRegionTable clickExecute()
     {
-        // Execute always re-runs, whether or not the source changed, so the signal is always coming.
+        return clickExecute(Duration.ofSeconds(30));
+    }
+
+    public DataRegionTable clickExecute(Duration timeout)
+    {
+        // Execute lives on the two editor tabs only, and executing switches away to Preview Data, so a second
+        // call would find no button in the active pane. Go back to the source first.
+        if (PREVIEW_DATA_TAB.equals(getActiveTab()))
+            viewSource();
         doAndWaitForPageSignal(() -> elementCache().executeButton().click(), DataRegion.UPDATE_SIGNAL,
-                new WebDriverWait(getDriver(), Duration.ofSeconds(30)));
-        previewStale = false;
+                new WebDriverWait(getDriver(), timeout));
         return DataRegionTable.DataRegion(getDriver()).waitFor();
     }
 
     public SourceQueryPage viewMetadata()
     {
-        selectTab("xmlMetadata");
+        selectTab(XML_METADATA_TAB);
         return this;
     }
 
@@ -160,7 +154,6 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     {
         viewMetadata();
         setCodeEditorValue(METADATA_EDITOR_ID, xml);
-        previewStale = true;
         return this;
     }
 
@@ -216,14 +209,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public SourceQueryPage clickSave()
     {
-        // A save reports as "Saved", "Saved with warnings" or "Saved with parse errors" depending on what the query
-        // validates to, so wait for any of them rather than for the success styling alone.
-        // A previous banner clears itself after five seconds, so waiting for one to appear could be satisfied by
-        // one that is already there. Wait for the banner element this save produced, not just for any banner.
         Optional<WebElement> previousBanner = Locators.savedAlert.findOptionalElement(getDriver());
         elementCache().saveButton.click();
         previousBanner.ifPresent(banner -> shortWait().until(ExpectedConditions.stalenessOf(banner)));
-        // A failed save never produces a banner at all; report its message rather than timing out on one.
         waitFor(() -> Locators.savedAlert.existsIn(getDriver()) || Locators.saveErrorAlert.existsIn(getDriver()),
                 "The save neither reported an outcome nor an error", WAIT_FOR_JAVASCRIPT);
         if (!Locators.savedAlert.existsIn(getDriver()))
@@ -238,19 +226,18 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         return new ExecuteQueryPage(getDriver());
     }
 
-    /** @return the text of the error banner the save produced */
     public String clickSaveExpectingError()
     {
+        // Watch the previous banner clear, as clickSave does: two failing saves in a row would otherwise read the
+        // first one's text back before React had replaced it.
+        Optional<WebElement> previousError = Locators.saveErrorAlert.findOptionalElement(getDriver());
         elementCache().saveButton.click();
+        previousError.ifPresent(error -> shortWait().until(ExpectedConditions.stalenessOf(error)));
         // Not Locators.dangerAlert: the parse-error list and the "Saved with parse errors" banner are danger-styled
         // too, and on a query that already has errors one of those matches first, before the save has even returned.
         return waitForElement(Locators.saveErrorAlert, WAIT_FOR_JAVASCRIPT).getText();
     }
 
-    /**
-     * Save &amp; Finish navigates even when the query has parse errors, exactly as the ExtJS editor did, so the
-     * error is reported by the page it lands on rather than by the editor.
-     */
     public String clickSaveAndFinishExpectingError()
     {
         clickAndWait(elementCache().saveAndFinishButton);
@@ -258,7 +245,6 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         return waitForElement(org.labkey.test.Locators.labkeyError, WAIT_FOR_JAVASCRIPT).getText();
     }
 
-    /** Open the delete confirmation and confirm it. */
     public void deleteQuery()
     {
         elementCache().deleteButton.click();
@@ -302,7 +288,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         // no Save button instead, so checking the pane alone would call a read-only editor editable.
         if (!isEditable())
             return false;
-        return !Locators.pane("sqlSource")
+        return !Locators.pane(SQL_SOURCE_TAB)
                 .append(Locator.tagWithClass("div", "query-editor__pane-message"))
                 .existsIn(getDriver());
     }
@@ -333,7 +319,8 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
         public static Locator.XPathLocator tab(String eventKey)
         {
-            return Locator.tagWithAttribute("a", "data-event-key", eventKey);
+            // Scoped to the editor, as getActiveTab is: another tab set on the page would otherwise match first.
+            return editor.append(Locator.tagWithAttribute("a", "data-event-key", eventKey));
         }
 
         /** The pane for a tab, used to scope a control that appears on more than one tab. */

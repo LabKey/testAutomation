@@ -339,11 +339,6 @@ public class QueryMetadataTest extends BaseWebDriverTest
                         "Column : \"fakeMVFK\" has an invalid fkMultiValued value : \"unsupported\" is not supported.", sourcePage.clickSaveExpectingError());
     }
 
-    /**
-     * The metadata editor's Edit Source button appends a #metadata fragment so the editor opens on XML Metadata.
-     * A built-in table is the case that matters: its SQL is read-only, so landing on SQL Source strands the user on
-     * a pane they cannot use.
-     */
     @Test
     public void testEditSourceFromMetadataEditorOpensXmlTab()
     {
@@ -365,54 +360,35 @@ public class QueryMetadataTest extends BaseWebDriverTest
         checker().verifyEquals("#source should open the SQL Source tab", "sqlSource",
                 openWithFragment("source").getActiveTab());
 
-        // Anything the editor doesn't recognize falls back rather than leaving no tab selected.
         checker().verifyEquals("an unknown fragment should fall back to SQL Source", "sqlSource",
                 openWithFragment("bogus").getActiveTab());
 
-        // A fragment naming an Object member: looked up on a plain object this resolves through the prototype
-        // chain to something truthy, which the fallback would not catch, and no tab would be selected at all.
         checker().verifyEquals("#constructor should fall back to SQL Source", "sqlSource",
                 openWithFragment("constructor").getActiveTab());
     }
 
-    /**
-     * Changing only the fragment of the current URL doesn't reload the page, and the fragment is read on mount, so
-     * each case has to arrive from somewhere else.
-     */
     private SourceQueryPage openWithFragment(String fragment)
     {
         goToProjectHome();
         return SourceQueryPage.beginAtHash(this, getProjectName(), "lists", TEST_LIST, fragment);
     }
 
-    /**
-     * #data opens the tab without anything having switched to it, so the editor has to run the query itself. The
-     * grid, not the tab, is the assertion: selecting the tab and showing nothing is the failure mode.
-     */
     @Test
     public void testDataFragmentRunsThePreview()
     {
         SourceQueryPage sourcePage = openWithFragment("data");
 
         checker().verifyEquals("#data should open the Preview Data tab", "previewData", sourcePage.getActiveTab());
-        // The grid rendering at all is the assertion; the list is empty, so its row count proves nothing.
         assertThat(DataRegionTable.DataRegion(getDriver()).waitFor())
                 .as("the preview should have run on load rather than leaving the pane empty")
                 .isNotNull();
     }
 
-    /**
-     * The Schema Browser's way into the editor, renamed from "edit source" when query properties moved into it.
-     * Nothing else in the suite clicks that link -- every other test navigates straight to the URL -- so a rename
-     * or a broken link would go unnoticed. The companion "edit properties" link was removed at the same time.
-     */
     @Test
     public void testSchemaBrowserEditQueryLink()
     {
         String queryName = "editQueryLinkTest";
-        // The links only render for a user-defined query the current user can edit; a list is a built-in table.
-        createQuery(getProjectName(), queryName, "lists",
-                "SELECT " + TEST_LIST + ".Key FROM " + TEST_LIST, null, false);
+        createDisposableQuery(queryName);
 
         goToSchemaBrowser();
         selectQuery("lists", queryName);
@@ -427,6 +403,73 @@ public class QueryMetadataTest extends BaseWebDriverTest
                 .verifyEquals("'edit query' should open the editor on SQL Source", "sqlSource",
                         sourceQueryPage.getActiveTab());
         checker().verifyEquals("'edit query' opened the wrong query", queryName, sourceQueryPage.getName());
+    }
+
+    @Test
+    public void testDeleteQueryThroughTheModal()
+    {
+        String queryName = "deleteModalTest";
+        createDisposableQuery(queryName);
+
+        SourceQueryPage sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
+        checker().verifyTrue("a query the test just created should offer Delete Query", sourcePage.isDeletable());
+        sourcePage.deleteQuery();
+
+        goToSchemaBrowser();
+        selectSchema("lists");
+        waitForElement(Locator.tagWithClass("table", "lk-qd-coltable"));
+        assertElementNotPresent("the deleted query should be gone from the Schema Browser",
+                queryListEntry(queryName));
+    }
+
+    @Test
+    public void testCancelLeavesTheEditor()
+    {
+        SourceQueryPage.beginAt(this, getProjectName(), "lists", TEST_LIST).clickCancel();
+
+        assertThat(getCurrentRelativeURL())
+                .as("Cancel should return to the Schema Browser")
+                .contains("query-begin.view");
+    }
+
+    @Test
+    public void testUnsavedChangesWarnOnlyWhenLeavingWithoutSaving()
+    {
+        String queryName = "unsavedChangesTest";
+        createDisposableQuery(queryName);
+        String editedSource = "SELECT " + TEST_LIST + ".Key, " + TEST_LIST + ".name FROM " + TEST_LIST;
+
+        SourceQueryPage sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
+        sourcePage.setSource(editedSource);
+        sourcePage.cancelDiscardingChanges();
+        checker().verifyTrue("Cancel should leave the editor once its warning is accepted",
+                getCurrentRelativeURL().contains("query-begin.view"));
+
+        sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
+        checker().verifyEquals("Cancel should have discarded the edit rather than saving it",
+                disposableSource(), sourcePage.getSource());
+
+        sourcePage.setSource(editedSource);
+        sourcePage.clickSaveAndFinish();
+        assertThat(getCurrentRelativeURL())
+                .as("Save & Finish should execute the saved query")
+                .contains("executeQuery");
+    }
+
+    private void createDisposableQuery(String queryName)
+    {
+        createQuery(getProjectName(), queryName, "lists", disposableSource(), null, false);
+    }
+
+    private String disposableSource()
+    {
+        return "SELECT " + TEST_LIST + ".Key FROM " + TEST_LIST;
+    }
+
+    private Locator queryListEntry(String queryName)
+    {
+        return Locator.tagWithClass("table", "lk-qd-coltable")
+                .append(Locator.tagWithClass("span", "labkey-link")).withText(queryName).notHidden();
     }
 
     @Override
