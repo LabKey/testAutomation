@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 {
@@ -209,9 +210,12 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public SourceQueryPage clickSave()
     {
-        Optional<WebElement> previousBanner = Locators.savedAlert.findOptionalElement(getDriver());
+        List<WebElement> previousBanners = Stream.of(Locators.savedAlert, Locators.saveErrorAlert)
+                .map(locator -> locator.findOptionalElement(getDriver()))
+                .flatMap(Optional::stream)
+                .toList();
         elementCache().saveButton.click();
-        previousBanner.ifPresent(banner -> shortWait().until(ExpectedConditions.stalenessOf(banner)));
+        previousBanners.forEach(banner -> shortWait().until(ExpectedConditions.stalenessOf(banner)));
         waitFor(() -> Locators.savedAlert.existsIn(getDriver()) || Locators.saveErrorAlert.existsIn(getDriver()),
                 "The save neither reported an outcome nor an error", WAIT_FOR_JAVASCRIPT);
         if (!Locators.savedAlert.existsIn(getDriver()))
