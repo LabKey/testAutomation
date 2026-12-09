@@ -22,31 +22,23 @@ import org.apache.hc.core5.http.ContentType;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * A multipart form POST of text fields and file parts. Pass {@code viewAction} to post to a FormViewAction's .view URL;
- * those take the CSRF header the connection sends and redirect on success, but redisplay a rejected form with a 200.
+ * A multipart form POST of text fields and file parts. Form actions accept it too, but redisplay a rejected form with a 200,
+ * so confirm the action took effect.
  */
 public class MultipartFormCommand extends PostCommand<CommandResponse>
 {
-    private final boolean _viewAction;
     private final Map<String, String> _fields = new LinkedHashMap<>();
     private final Map<String, FilePart> _files = new LinkedHashMap<>();
 
     public MultipartFormCommand(String controller, String action)
     {
-        this(controller, action, false);
-    }
-
-    public MultipartFormCommand(String controller, String action, boolean viewAction)
-    {
         super(controller, action);
-        _viewAction = viewAction;
     }
 
     public MultipartFormCommand field(String name, String value)
@@ -78,23 +70,10 @@ public class MultipartFormCommand extends PostCommand<CommandResponse>
         _fields.forEach((name, value) -> builder.addTextBody(name, value, ContentType.TEXT_PLAIN.withCharset(StandardCharsets.UTF_8)));
         _files.forEach((part, file) -> builder.addBinaryBody(part, file.contents(), file.contentType(), file.fileName()));
 
-        HttpPost post = new HttpPost(_viewAction ? toViewUri(uri) : uri);
+        HttpPost post = new HttpPost(uri);
         post.setEntity(builder.build());
         return post;
     }
 
     private record FilePart(String fileName, byte[] contents, ContentType contentType) {}
-
-    // Command always builds an .api URL
-    private static URI toViewUri(URI uri)
-    {
-        try
-        {
-            return new URI(uri.getScheme(), uri.getAuthority(), uri.getPath().replaceFirst("\\.api$", ".view"), uri.getQuery(), null);
-        }
-        catch (URISyntaxException e)
-        {
-            throw new IllegalArgumentException(e);
-        }
-    }
 }

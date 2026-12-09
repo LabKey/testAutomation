@@ -145,13 +145,13 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         new DataClassDefinition(DATA_CLASS).addField(new FieldDefinition(ATTACHMENT_FIELD, FieldDefinition.ColumnType.Attachment)).create(cn, getProjectName());
         insertRowsWithFiles(cn, "exp.data", DATA_CLASS, List.of(Map.of("Name", "DC-1"), Map.of("Name", "DC-2")), List.of(Map.entry(SHARED_FILE, SHARED_BYTES), Map.entry(DATA_CLASS_FILE, text(DATA_CLASS_FILE))));
 
-        new MultipartFormCommand("reports", "createAttachmentReport", true).field("viewName", REPORT_NAME).field("attachmentType", "local").field("shared", "true")
+        new MultipartFormCommand("reports", "createAttachmentReport").field("viewName", REPORT_NAME).field("attachmentType", "local").field("shared", "true")
             .file("file", SHARED_FILE, SHARED_BYTES)
             .execute(cn, getProjectName());
         // View actions redisplay a rejected form with a 200, so confirm each one took effect
         assertEquals("Report attachments named " + SHARED_FILE, 1, selectRows("core", "Attachments", List.of("Parent"), new Filter("ParentType", "Report"), new Filter("Name", SHARED_FILE)).size());
 
-        new MultipartFormCommand("admin", "resources", true).file("logoImage", "logo.png", LOGO_BYTES, ContentType.IMAGE_PNG).execute(cn, getProjectName());
+        new MultipartFormCommand("admin", "resources").file("logoImage", "logo.png", LOGO_BYTES, ContentType.IMAGE_PNG).execute(cn, getProjectName());
         assertArrayEquals("Project logo", LOGO_BYTES, fetch(logoUrl()));
 
         AVATAR_USER.create(this);
@@ -161,7 +161,7 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
 
         // A named file set's directory must exist on the server, so create it in the project's file root
         new WebDavUploadHelper(getProjectName()).mkDir(FILE_SET);
-        new MultipartFormCommand("filecontent", "addAttachmentDirectory", true).field("fileSetName", FILE_SET)
+        new MultipartFormCommand("filecontent", "addAttachmentDirectory").field("fileSetName", FILE_SET)
             .field("path", FileUtil.appendName(TestFileUtils.getDefaultFileRoot(getProjectName()), FILE_SET).getAbsolutePath())
             .execute(cn, getProjectName());
         fileSetHelper().putText(FILE_SET_FILE, FILE_SET_FILE);
