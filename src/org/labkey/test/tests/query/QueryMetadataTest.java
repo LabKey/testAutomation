@@ -368,6 +368,11 @@ public class QueryMetadataTest extends BaseWebDriverTest
         // Anything the editor doesn't recognize falls back rather than leaving no tab selected.
         checker().verifyEquals("an unknown fragment should fall back to SQL Source", "sqlSource",
                 openWithFragment("bogus").getActiveTab());
+
+        // A fragment naming an Object member: looked up on a plain object this resolves through the prototype
+        // chain to something truthy, which the fallback would not catch, and no tab would be selected at all.
+        checker().verifyEquals("#constructor should fall back to SQL Source", "sqlSource",
+                openWithFragment("constructor").getActiveTab());
     }
 
     /**

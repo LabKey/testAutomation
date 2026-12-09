@@ -23,20 +23,33 @@ import org.labkey.test.util.DataRegion;
 import org.labkey.test.util.DataRegionTable;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 {
     private static final String SQL_EDITOR_ID = "queryText";
     private static final String METADATA_EDITOR_ID = "metadataText";
 
+    /** Tracks what the editor's own re-run condition tracks: whether the source changed since the last preview. */
+    private boolean previewStale = true;
+
     public SourceQueryPage(WebDriver driver)
     {
         super(driver);
+    }
+
+    @Override
+    protected void waitForPage()
+    {
+        // The React app mounts after the page load completes and renders a spinner until the query definition
+        // arrives, so without this every accessor races the mount rather than just the ones that wait themselves.
+        waitForElement(Locators.editor, WAIT_FOR_JAVASCRIPT);
     }
 
     public static SourceQueryPage beginAt(WebDriverWrapper webDriverWrapper, String schemaName, String queryName)
@@ -85,6 +98,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     {
         viewSource();
         setCodeEditorValue(SQL_EDITOR_ID, sql);
+        previewStale = true;
         return this;
     }
 
@@ -105,7 +119,17 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public DataRegionTable viewData(Duration timeout)
     {
-        doAndWaitForPageSignal(this::clickDataTab, DataRegion.UPDATE_SIGNAL, new WebDriverWait(getDriver(), timeout));
+        // The editor re-runs the preview only when the source changed since the last run, so waiting for a fresh
+        // update signal on a tab switch that reuses the rendered grid would hang until the timeout.
+        if (previewStale)
+        {
+            doAndWaitForPageSignal(this::clickDataTab, DataRegion.UPDATE_SIGNAL, new WebDriverWait(getDriver(), timeout));
+            previewStale = false;
+        }
+        else
+        {
+            clickDataTab();
+        }
         return DataRegionTable.DataRegion(getDriver()).waitFor();
     }
 
@@ -117,8 +141,10 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     /** Run the current source and switch to "Preview Data". */
     public DataRegionTable clickExecute()
     {
+        // Execute always re-runs, whether or not the source changed, so the signal is always coming.
         doAndWaitForPageSignal(() -> elementCache().executeButton().click(), DataRegion.UPDATE_SIGNAL,
                 new WebDriverWait(getDriver(), Duration.ofSeconds(30)));
+        previewStale = false;
         return DataRegionTable.DataRegion(getDriver()).waitFor();
     }
 
@@ -132,6 +158,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     {
         viewMetadata();
         setCodeEditorValue(METADATA_EDITOR_ID, xml);
+        previewStale = true;
         return this;
     }
 
@@ -189,13 +216,16 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     {
         // A save reports as "Saved", "Saved with warnings" or "Saved with parse errors" depending on what the query
         // validates to, so wait for any of them rather than for the success styling alone.
-        // The banner persists rather than timing out, so on a repeat save we have to watch the previous one clear
-        // before waiting for the new one. Checking first avoids waiting for a banner that was never there to go.
-        boolean bannerShowing = Locators.savedAlert.findOptionalElement(getDriver()).isPresent();
+        // A previous banner clears itself after five seconds, so waiting for one to appear could be satisfied by
+        // one that is already there. Wait for the banner element this save produced, not just for any banner.
+        Optional<WebElement> previousBanner = Locators.savedAlert.findOptionalElement(getDriver());
         elementCache().saveButton.click();
-        if (bannerShowing)
-            waitForElementToDisappear(Locators.savedAlert, WAIT_FOR_JAVASCRIPT);
-        waitForElement(Locators.savedAlert, WAIT_FOR_JAVASCRIPT);
+        previousBanner.ifPresent(banner -> shortWait().until(ExpectedConditions.stalenessOf(banner)));
+        // A failed save never produces a banner at all; report its message rather than timing out on one.
+        waitFor(() -> Locators.savedAlert.existsIn(getDriver()) || Locators.saveErrorAlert.existsIn(getDriver()),
+                "The save neither reported an outcome nor an error", WAIT_FOR_JAVASCRIPT);
+        if (!Locators.savedAlert.existsIn(getDriver()))
+            throw new AssertionError("Save failed: " + Locators.saveErrorAlert.findElement(getDriver()).getText());
         return this;
     }
 
@@ -210,7 +240,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     public String clickSaveExpectingError()
     {
         elementCache().saveButton.click();
-        return waitForElement(Locators.dangerAlert, WAIT_FOR_JAVASCRIPT).getText();
+        // Not Locators.dangerAlert: the parse-error list and the "Saved with parse errors" banner are danger-styled
+        // too, and on a query that already has errors one of those matches first, before the save has even returned.
+        return waitForElement(Locators.saveErrorAlert, WAIT_FOR_JAVASCRIPT).getText();
     }
 
     /**
@@ -254,6 +286,10 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     public boolean isSourceEditable()
     {
         viewSource();
+        // The in-pane message is only rendered for a user who can save; one who cannot gets a top-level banner and
+        // no Save button instead, so checking the pane alone would call a read-only editor editable.
+        if (!isEditable())
+            return false;
         return !Locators.pane("sqlSource")
                 .append(Locator.tagWithClass("div", "query-editor__pane-message"))
                 .existsIn(getDriver());
@@ -277,6 +313,8 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         /** Any of the save-outcome banners, whatever the query validated to. */
         public static Locator.XPathLocator savedAlert = Locator.tagWithClass("div", "alert").startsWith("Saved");
         public static Locator.XPathLocator dangerAlert = Locator.tagWithClass("div", "alert-danger");
+        /** The banner for a save that failed outright, as opposed to one that saved with parse errors. */
+        public static Locator.XPathLocator saveErrorAlert = Locator.tagWithClass("div", "query-editor__save-error");
         public static Locator.XPathLocator warningAlert = Locator.tagWithClass("div", "alert-warning");
         public static Locator.XPathLocator saveButton = Locator.button("Save");
         public static Locator.XPathLocator deleteButton = Locator.button("Delete Query");
