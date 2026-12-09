@@ -51,7 +51,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -116,11 +115,11 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         SimplePostCommand saveWiki = new SimplePostCommand("wiki", "saveWiki");
         saveWiki.setJsonObject(new JSONObject().put("name", WIKI_NAME).put("title", WIKI_NAME).put("rendererType", "HTML").put("body", "<p>attachments</p>").put("pageVersionId", -1));
         String wikiEntityId = new JSONObject(saveWiki.execute(cn, getProjectName()).getParsedData()).getJSONObject("wikiProps").getString("entityId");
-        new MultipartCommand("wiki", "attachFiles", false).field("entityId", wikiEntityId)
+        new MultipartCommand("wiki", "attachFiles").field("entityId", wikiEntityId)
             .file("file1", SHARED_FILE, SHARED_BYTES).file("file2", WIKI_FILE, text(WIKI_FILE))
             .execute(cn, getProjectName());
 
-        new MultipartCommand("announcements", "createThread", false).field("thread.title", THREAD_TITLE).field("thread.body", "attachments")
+        new MultipartCommand("announcements", "createThread").field("thread.title", THREAD_TITLE).field("thread.body", "attachments")
             .file("file1", SHARED_FILE, SHARED_BYTES).file("file2", MESSAGE_FILE, text(MESSAGE_FILE))
             .execute(cn, getProjectName());
 
@@ -140,20 +139,20 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         new DataClassDefinition(DATA_CLASS).addField(new FieldDefinition(ATTACHMENT_FIELD, FieldDefinition.ColumnType.Attachment)).create(cn, getProjectName());
         insertRowsWithFiles(cn, "exp.data", DATA_CLASS, List.of(Map.of("Name", "DC-1"), Map.of("Name", "DC-2")), List.of(Map.entry(SHARED_FILE, SHARED_BYTES), Map.entry(DATA_CLASS_FILE, text(DATA_CLASS_FILE))));
 
-        new MultipartCommand("reports", "createAttachmentReport", true).field("viewName", REPORT_NAME).field("attachmentType", "local").field("shared", "true")
+        new MultipartCommand("reports", "createAttachmentReport").field("viewName", REPORT_NAME).field("attachmentType", "local").field("shared", "true")
             .file("file", SHARED_FILE, SHARED_BYTES)
             .execute(cn, getProjectName());
 
-        new MultipartCommand("admin", "resources", true).file("logoImage", "logo.png", LOGO_BYTES, ContentType.IMAGE_PNG).execute(cn, getProjectName());
+        new MultipartCommand("admin", "resources").file("logoImage", "logo.png", LOGO_BYTES, ContentType.IMAGE_PNG).execute(cn, getProjectName());
 
         AVATAR_USER.create(this);
-        new MultipartCommand("user", "updateUserDetails", false).field("userId", String.valueOf(AVATAR_USER.getUserId())).field("merge", "true")
+        new MultipartCommand("user", "updateUserDetails").field("userId", String.valueOf(AVATAR_USER.getUserId())).field("merge", "true")
             .file("Avatar", "avatar.png", avatarBytes(), ContentType.IMAGE_PNG)
             .execute(cn, "/");
 
         // A named file set's directory must exist on the server, so create it in the project's file root
         new WebDavUploadHelper(getProjectName()).mkDir(FILE_SET);
-        new MultipartCommand("filecontent", "addAttachmentDirectory", true).field("fileSetName", FILE_SET)
+        new MultipartCommand("filecontent", "addAttachmentDirectory").field("fileSetName", FILE_SET)
             .field("path", FileUtil.appendName(TestFileUtils.getDefaultFileRoot(getProjectName()), FILE_SET).getAbsolutePath())
             .execute(cn, getProjectName());
         fileSetHelper().putText(FILE_SET_FILE, FILE_SET_FILE);
@@ -201,7 +200,7 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
     /** One file per row, in the attachment field */
     private static void insertRowsWithFiles(Connection cn, String schemaName, String queryName, List<Map<String, Object>> rows, List<Map.Entry<String, byte[]>> files) throws Exception
     {
-        MultipartCommand command = new MultipartCommand("query", "insertRows", false)
+        MultipartCommand command = new MultipartCommand("query", "insertRows")
             .field("json", new JSONObject().put("schemaName", schemaName).put("queryName", queryName).put("rows", new JSONArray(rows)).toString());
         for (int i = 0; i < files.size(); i++)
             command.file(ATTACHMENT_FIELD + "::" + i, files.get(i).getKey(), files.get(i).getValue());
@@ -232,17 +231,15 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
         }
     }
 
-    /** A multipart POST; view actions take the CSRF header the connection sends and redirect on success */
+    /** A multipart form POST of text fields and file parts */
     private static class MultipartCommand extends PostCommand<CommandResponse>
     {
-        private final boolean _viewAction;
         private final Map<String, String> _fields = new LinkedHashMap<>();
         private final Map<String, FilePart> _files = new LinkedHashMap<>();
 
-        MultipartCommand(String controller, String action, boolean viewAction)
+        MultipartCommand(String controller, String action)
         {
             super(controller, action);
-            _viewAction = viewAction;
         }
 
         MultipartCommand field(String name, String value)
@@ -269,24 +266,11 @@ public class AttachmentUpgradeTest extends BaseUpgradeTest
             _fields.forEach((name, value) -> builder.addTextBody(name, value, ContentType.TEXT_PLAIN.withCharset(StandardCharsets.UTF_8)));
             _files.forEach((part, file) -> builder.addBinaryBody(part, file.contents(), file.contentType(), file.fileName()));
 
-            HttpPost post = new HttpPost(_viewAction ? toViewUri(uri) : uri);
+            HttpPost post = new HttpPost(uri);
             post.setEntity(builder.build());
             return post;
         }
 
         private record FilePart(String fileName, byte[] contents, ContentType contentType) {}
-
-        // Command always builds an .api URL
-        private static URI toViewUri(URI uri)
-        {
-            try
-            {
-                return new URI(uri.getScheme(), uri.getAuthority(), uri.getPath().replaceFirst("\\.api$", ".view"), uri.getQuery(), null);
-            }
-            catch (URISyntaxException e)
-            {
-                throw new IllegalArgumentException(e);
-            }
-        }
     }
 }
