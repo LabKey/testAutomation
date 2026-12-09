@@ -218,8 +218,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         previousBanners.forEach(banner -> shortWait().until(ExpectedConditions.stalenessOf(banner)));
         waitFor(() -> Locators.savedAlert.existsIn(getDriver()) || Locators.saveErrorAlert.existsIn(getDriver()),
                 "The save neither reported an outcome nor an error", WAIT_FOR_JAVASCRIPT);
-        if (!Locators.savedAlert.existsIn(getDriver()))
-            throw new AssertionError("Save failed: " + Locators.saveErrorAlert.findElement(getDriver()).getText());
+        Optional<WebElement> error = Locators.saveErrorAlert.findOptionalElement(getDriver());
+        if (error.isPresent())
+            throw new AssertionError("Save failed: " + error.get().getText());
         return this;
     }
 
@@ -272,6 +273,23 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     public void cancelDiscardingChanges()
     {
         doAndAcceptUnloadAlert(() -> elementCache().cancelButton.click());
+    }
+
+    /**
+     * Run the current source where it is expected to fail, returning what the preview reported. Unlike
+     * {@link #clickExecute()} this cannot wait for a grid: a query that does not parse never renders one.
+     */
+    public List<String> clickExecuteExpectingErrors()
+    {
+        // As in clickExecute: Execute lives on the editor tabs only, so a call that follows one has to go back
+        // to the source first or find no button in the active pane.
+        if (PREVIEW_DATA_TAB.equals(getActiveTab()))
+            viewSource();
+        // Execute empties the error list before the run, so waiting for it to fill again waits on this run
+        // rather than matching whatever the last save left behind.
+        elementCache().executeButton().click();
+        waitFor(() -> !getParseErrors().isEmpty(), "The preview reported no errors", WAIT_FOR_JAVASCRIPT);
+        return getParseErrors();
     }
 
     /** The parse errors listed under the code on the tab that is showing. */
