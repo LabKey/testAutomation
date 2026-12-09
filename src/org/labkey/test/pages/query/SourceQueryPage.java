@@ -74,7 +74,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     /** The event key of the tab currently showing, for asserting where a link landed. */
     public String getActiveTab()
     {
-        Locator.XPathLocator selected = Locator.tagWithAttribute("a", "aria-selected", "true");
+        // Scoped to the editor: anything else on the page with tabs would otherwise match first and yield a null
+        // data-event-key, which the assertions would silently compare against.
+        Locator.XPathLocator selected = Locators.editor.append(Locator.tagWithAttribute("a", "aria-selected", "true"));
         // The React app mounts after the page load completes, so there is no selected tab for a moment.
         return waitForElement(selected, WAIT_FOR_JAVASCRIPT).getAttribute("data-event-key");
     }
@@ -270,15 +272,25 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         return Locators.deleteButton.findOptionalElement(getDriver()).isPresent();
     }
 
+    /** Cancels an editor with no unsaved changes. Use {@link #cancelDiscardingChanges} when there are any. */
     public void clickCancel()
     {
         clickAndWait(elementCache().cancelButton);
     }
 
-    /** The parse errors listed under the code. The banner only says there were some; these carry the message. */
+    /** Cancels, accepting the unsaved-changes confirmation the LKS host raises while the editor is dirty. */
+    public void cancelDiscardingChanges()
+    {
+        doAndAcceptUnloadAlert(() -> elementCache().cancelButton.click());
+    }
+
+    /** The parse errors listed under the code on the tab that is showing. */
     public List<String> getParseErrors()
     {
-        return Locator.tagWithClass("ul", "query-editor__errors").append(Locator.tag("li"))
+        // Scoped to the active pane: every tab's pane stays mounted and is only hidden with CSS, and getText()
+        // returns "" for an element that is not displayed, so an unscoped search can yield a list of blanks.
+        return Locator.tagWithClass("div", "tab-pane").withClass("active")
+                .append(Locator.tagWithClass("ul", "query-editor__errors")).append(Locator.tag("li"))
                 .findElements(getDriver()).stream().map(WebElement::getText).toList();
     }
 
