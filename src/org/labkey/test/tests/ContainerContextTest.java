@@ -482,7 +482,7 @@ public class ContainerContextTest extends BaseWebDriverTest
         beginAt(WebTestHelper.buildURL("query", container, "schema", Maps.of("schemaName", schemaName, "queryName", queryName)));
         waitForText(10000, "edit metadata");
         clickAndWait(Locator.linkWithText("edit metadata"));
-        waitForText(10000, "Label");
+        waitForElement(Locator.button("Edit Source"), 10000);
         clickButton("Edit Source", WAIT_FOR_PAGE);
         new SourceQueryPage(getDriver()).viewMetadata();
         setCodeEditorValue("metadataText", xml);
