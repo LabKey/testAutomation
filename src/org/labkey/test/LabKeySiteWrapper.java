@@ -67,6 +67,7 @@ import org.labkey.test.util.PortalHelper;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.TestLogger;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.labkey.test.util.TextSearcher;
 import org.labkey.test.util.Timer;
 import org.labkey.test.util.core.login.DbLoginUtils;
@@ -1177,6 +1178,45 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     public void goToExternalToolPage()
     {
         clickUserMenuItem("External Tool Access");
+    }
+
+    private static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
+    private static Boolean _originalAllowGuestAccess = null;
+
+    /**
+     * Many tests assume guest access, which new servers turn off. Intended for use by base tests only.
+     * Currently only {@link BaseWebDriverTest}, which calls {@link #resetGuestAccess()} after each test class.
+     */
+    protected void enableGuestAccess()
+    {
+        if (TestProperties.isPrimaryUserAppAdmin())
+            return; // App admin lacks the permission to change authentication settings
+
+        if (_originalAllowGuestAccess == null)
+            _originalAllowGuestAccess = Boolean.TRUE.equals(AuthenticationAPIUtils.getGlobalSetting(ALLOW_GUEST_ACCESS, createDefaultConnection()));
+
+        if (!_originalAllowGuestAccess)
+        {
+            TestLogger.log("Allowing guest access for the duration of the test");
+            setAuthenticationParameter(ALLOW_GUEST_ACCESS, true);
+        }
+    }
+
+    /**
+     * Restore the guest access setting that {@link #enableGuestAccess()} found. Uses no browser, so it's safe after teardown.
+     */
+    protected void resetGuestAccess()
+    {
+        if (_originalAllowGuestAccess == null)
+            return;
+
+        if (!_originalAllowGuestAccess)
+        {
+            TestLogger.log("Restoring original guest access setting");
+            setAuthenticationParameter(ALLOW_GUEST_ACCESS, false);
+        }
+
+        _originalAllowGuestAccess = null;
     }
 
     private static Map<String, Boolean> _originalFeatureFlags = new HashMap<>();
