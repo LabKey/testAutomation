@@ -170,7 +170,7 @@ public class PostgresQueriesTest extends AbstractAdminConsoleTest
         List<String> cols = table.getColumnLabels();
         Assertions.assertThat(cols).as("pg_stat_activity columns").contains("Query", "Running Time Ms");
         assertTextPresent(
-            "GREATEST(EXTRACT(MILLISECONDS FROM AGE(NOW(), query_start)), 0) END AS running_time_ms", 
+            "GREATEST(EXTRACT(EPOCH FROM (NOW() - query_start)) * 1000, 0) END AS running_time_ms",
             "AsyncQueryRequest:");
         assertEquals("Delete button should " + (expectDelete ? "" : "not ") + " be present",
                 expectDelete ? 1 : 0,
