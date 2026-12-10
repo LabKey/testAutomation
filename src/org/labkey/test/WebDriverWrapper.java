@@ -362,7 +362,6 @@ public abstract class WebDriverWrapper implements WrapsDriver
                     profile.setPreference("extensions.update.enabled", false);
                     profile.setPreference("dom.max_script_run_time", 0);
                     profile.setPreference("dom.max_chrome_script_run_time", 0);
-                    //profile.setPreference("dom.reporting.enabled", true); // Enable support for CSP report-to
 
                     // Prevent crawler from hanging on '_print=1' pages
                     profile.setPreference("print.always_print_silent", true);
