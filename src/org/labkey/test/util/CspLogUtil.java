@@ -225,20 +225,10 @@ class CspReport
 
     CspReport(String reportStr)
     {
-        // Support report-uri and report-to reports
         JSONObject json = new JSONObject(reportStr);
-        JSONObject report = json.optJSONObject("body");
-        if (report != null)
-        {
-            _violatedDirective = report.getString("effectiveDirective");
-            _documentUrl = report.getString("documentURL");
-        }
-        else
-        {
-            report = json.getJSONObject("csp-report");
-            _violatedDirective = report.getString("violated-directive");
-            _documentUrl = report.getString("document-uri");
-        }
+        JSONObject report = json.getJSONObject("body");
+        _violatedDirective = report.getString("effectiveDirective");
+        _documentUrl = report.getString("documentURL");
     }
 
     public String getViolatedDirective()
