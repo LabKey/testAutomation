@@ -451,7 +451,7 @@ public class QueryMetadataTest extends BaseWebDriverTest
     @Override
     protected String getProjectName()
     {
-        return "QueryMetadataTest2 Project";
+        return "QueryMetadataTest Project";
     }
 
     @Override
