@@ -58,6 +58,7 @@ public class RConfigurationPage extends FolderManagementPage
         {
             return new FolderRConfig(false,
                 elementCache().reportEngineSelect.getFirstSelectedOption().getText(),
+                elementCache().transformEngineSelect.getFirstSelectedOption().getText(),
                 elementCache().pipelineEngineSelect.getFirstSelectedOption().getText()
             );
         }
@@ -66,8 +67,9 @@ public class RConfigurationPage extends FolderManagementPage
             String parentLabel = elementCache().parentLabel.getText();
             String[] parentConfigs = parentLabel.split("\n");
             String parentReportEngine = parentConfigs[0].replace("Reports : ", "");
-            String parentPipelineEngine = parentConfigs[1].replace("Pipeline Jobs : ", "");
-            return new FolderRConfig(true, parentReportEngine, parentPipelineEngine);
+            String parentTransformEngine = parentConfigs[1].replace("Transform scripts : ", "");
+            String parentPipelineEngine = parentConfigs[2].replace("Pipelines : ", "");
+            return new FolderRConfig(true, parentReportEngine, parentTransformEngine, parentPipelineEngine);
         }
     }
 
@@ -82,10 +84,17 @@ public class RConfigurationPage extends FolderManagementPage
         return elementCache().parentDefaultRadio.isChecked();
     }
 
+    /** Uses the pipeline engine for transform scripts too. */
     public RConfigurationPage setEngineOverrides(String reportEngine, String pipelineEngine)
+    {
+        return setEngineOverrides(reportEngine, pipelineEngine, pipelineEngine);
+    }
+
+    public RConfigurationPage setEngineOverrides(String reportEngine, String transformEngine, String pipelineEngine)
     {
         elementCache().overrideDefaultRadio.check();
         elementCache().reportEngineSelect.selectByVisibleText(reportEngine);
+        elementCache().transformEngineSelect.selectByVisibleText(transformEngine);
         elementCache().pipelineEngineSelect.selectByVisibleText(pipelineEngine);
         return this;
     }
@@ -108,6 +117,11 @@ public class RConfigurationPage extends FolderManagementPage
     public List<String> getReportEngineOptions()
     {
         return getEnabledOptions(elementCache().reportEngineSelect.getOptions());
+    }
+
+    public List<String> getTransformEngineOptions()
+    {
+        return getEnabledOptions(elementCache().transformEngineSelect.getOptions());
     }
 
     public List<String> getPipelineEngineOptions()
@@ -142,6 +156,7 @@ public class RConfigurationPage extends FolderManagementPage
         final RadioButton parentDefaultRadio = RadioButton.RadioButton(Locator.radioButtonByNameAndValue("overrideDefault", "parent")).findWhenNeeded(this);
         final RadioButton overrideDefaultRadio = RadioButton.RadioButton(Locator.radioButtonByNameAndValue("overrideDefault", "override")).findWhenNeeded(this);
         final Select reportEngineSelect = SelectWrapper.Select(Locator.name("reportEngine")).findWhenNeeded(this);
+        final Select transformEngineSelect = SelectWrapper.Select(Locator.name("transformEngine")).findWhenNeeded(this);
         final Select pipelineEngineSelect = SelectWrapper.Select(Locator.name("pipelineEngine")).findWhenNeeded(this);
 
         protected final WebElement saveButton = Locator.id("saveBtn").findWhenNeeded(this);
@@ -151,12 +166,14 @@ public class RConfigurationPage extends FolderManagementPage
     {
         private final boolean _inherited;
         private final String _reportEngine;
+        private final String _transformEngine;
         private final String _pipelineEngine;
 
-        public FolderRConfig(boolean inherited, String reportEngine, String pipelineEngine)
+        public FolderRConfig(boolean inherited, String reportEngine, String transformEngine, String pipelineEngine)
         {
             _inherited = inherited;
             _reportEngine = reportEngine;
+            _transformEngine = transformEngine;
             _pipelineEngine = pipelineEngine;
         }
 
@@ -168,6 +185,11 @@ public class RConfigurationPage extends FolderManagementPage
         public String getReportEngine()
         {
             return _reportEngine;
+        }
+
+        public String getTransformEngine()
+        {
+            return _transformEngine;
         }
 
         public String getPipelineEngine()
@@ -189,19 +211,20 @@ public class RConfigurationPage extends FolderManagementPage
             FolderRConfig that = (FolderRConfig) o;
             return isInherited() == that.isInherited() &&
                 getReportEngine().equals(that.getReportEngine()) &&
+                getTransformEngine().equals(that.getTransformEngine()) &&
                 getPipelineEngine().equals(that.getPipelineEngine());
         }
 
         @Override
         public int hashCode()
         {
-            return Objects.hash(isInherited(), getReportEngine(), getPipelineEngine());
+            return Objects.hash(isInherited(), getReportEngine(), getTransformEngine(), getPipelineEngine());
         }
 
         @Override
         public String toString()
         {
-            return "FolderRConfig{" + "_usesParent=" + _inherited + ", _reportEngine='" + _reportEngine + '\'' + ", _pipelineEngine='" + _pipelineEngine + '\'' + '}';
+            return "FolderRConfig{" + "_usesParent=" + _inherited + ", _reportEngine='" + _reportEngine + '\'' + ", _transformEngine='" + _transformEngine + '\'' + ", _pipelineEngine='" + _pipelineEngine + '\'' + '}';
         }
     }
 }
