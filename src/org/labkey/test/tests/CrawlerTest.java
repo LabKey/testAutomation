@@ -202,6 +202,8 @@ public class CrawlerTest extends BaseWebDriverTest
                 throw expectedError;
             }
         }
+
+        goToHome(); // Avoid late arriving CSP report
     }
 
     private String getInjectUrl(String injectionParam)
