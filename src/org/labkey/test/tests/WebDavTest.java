@@ -18,12 +18,15 @@ package org.labkey.test.tests;
 
 import com.github.sardine.DavResource;
 import com.github.sardine.Sardine;
+import com.github.sardine.SardineFactory;
+import com.github.sardine.impl.SardineException;
 import org.apache.hc.core5.http.HttpStatus;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
+import org.junit.function.ThrowingRunnable;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestProperties;
@@ -38,6 +41,7 @@ import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
+import org.labkey.test.util.TestUser;
 import org.labkey.test.util.core.webdav.WebDavUtils;
 
 import java.io.IOException;
@@ -49,6 +53,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -60,6 +66,12 @@ public class WebDavTest extends BaseWebDriverTest
         Four score and seven years ago our fathers brought forth on this continent a new nation, conceived in liberty, and dedicated to the proposition that all men are created equal.
         Now we are engaged in a great civil war, testing whether that nation, or any nation, so conceived and so dedicated, can long endure. We are met on a great battle-field of that war. We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live. It is altogether fitting and proper that we should do this.
         But, in a larger sense, we can not dedicate, we can not consecrate, we can not hallow this ground. The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract. The world will little note, nor long remember what we say here, but it can never forget what they did here. It is for us the living, rather, to be dedicated here to the unfinished work which they who fought here have thus far so nobly advanced. It is rather for us to be here dedicated to the great task remaining before us-that from these honored dead we take increased devotion to that cause for which they gave the last full measure of devotion-that we here highly resolve that these dead shall not have died in vain-that this nation, under God, shall have a new birth of freedom-and that government of the people, by the people, for the people, shall not perish from the earth.""";
+
+    private static final String SCRIPT_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>";
+    private static final String CLEAN_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>";
+    private static final String SCRIPT_HTML = "<html><body><p onclick=\"alert(1)\">x</p></body></html>";
+    private static final String CLEAN_HTML = "<html><body><p>x</p></body></html>";
+    private static final TestUser EDITOR = new TestUser("editor@webdavtest.test");
 
     private final String OTHER_PROJECT = "WebFileCache Project";
     private final String baseWebDavUrl = WebDavUtils.buildBaseWebDavUrl(getProjectName(), "@files/");
@@ -81,6 +93,9 @@ public class WebDavTest extends BaseWebDriverTest
     private void doSetup()
     {
         _containerHelper.createProject(getProjectName(), null);
+        EDITOR.create(this)
+            .setInitialPassword()
+            .addPermission("Editor", getProjectName());
     }
 
     protected String getFirstExpectedFile()
@@ -148,6 +163,41 @@ public class WebDavTest extends BaseWebDriverTest
         SimpleHttpRequest request = new SimpleHttpRequest(baseWebDavUrl + "?uf=%uf");
         SimpleHttpResponse response = request.getResponse();
         assertEquals("Wrong response for unparsable parameter", HttpStatus.SC_BAD_REQUEST, response.getResponseCode());
+    }
+
+    // GH Issue 1972
+    @Test
+    public void testScriptCheck() throws Exception
+    {
+        Sardine editor = SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword());
+
+        log("Verify HTML and SVG containing script can't be uploaded");
+        assertForbidden(editor, "script.svg", () -> editor.put(baseWebDavUrl + "script.svg", SCRIPT_SVG.getBytes(StandardCharsets.UTF_8)));
+        assertForbidden(editor, "script.html", () -> editor.put(baseWebDavUrl + "script.html", SCRIPT_HTML.getBytes(StandardCharsets.UTF_8)));
+
+        log("Verify HTML and SVG without script can be uploaded");
+        editor.put(baseWebDavUrl + "clean.svg", CLEAN_SVG.getBytes(StandardCharsets.UTF_8));
+        editor.put(baseWebDavUrl + "clean.html", CLEAN_HTML.getBytes(StandardCharsets.UTF_8));
+
+        log("Verify move and copy can't turn a file into HTML or SVG");
+        editor.put(baseWebDavUrl + "script.txt", SCRIPT_SVG.getBytes(StandardCharsets.UTF_8));
+        assertForbidden(editor, "moved.svg", () -> editor.move(baseWebDavUrl + "script.txt", baseWebDavUrl + "moved.svg"));
+        assertForbidden(editor, "copied.svg", () -> editor.copy(baseWebDavUrl + "script.txt", baseWebDavUrl + "copied.svg"));
+        assertForbidden(editor, "copied.html", () -> editor.copy(baseWebDavUrl + "script.txt", baseWebDavUrl + "copied.html"));
+        assertTrue("Source of refused move should remain", editor.exists(baseWebDavUrl + "script.txt"));
+
+        log("Verify move and copy that keep the file type are allowed");
+        editor.copy(baseWebDavUrl + "clean.svg", baseWebDavUrl + "copied.svg");
+        editor.move(baseWebDavUrl + "clean.html", baseWebDavUrl + "moved.html");
+        assertTrue("Copied SVG should exist", editor.exists(baseWebDavUrl + "copied.svg"));
+        assertTrue("Moved HTML should exist", editor.exists(baseWebDavUrl + "moved.html"));
+    }
+
+    private void assertForbidden(Sardine sardine, String targetFile, ThrowingRunnable action) throws IOException
+    {
+        SardineException e = assertThrows("Expected 403 creating " + targetFile, SardineException.class, action);
+        assertEquals("Wrong response creating " + targetFile, HttpStatus.SC_FORBIDDEN, e.getStatusCode());
+        assertFalse(targetFile + " should not exist", sardine.exists(baseWebDavUrl + targetFile));
     }
 
     @Test
@@ -323,6 +373,7 @@ public class WebDavTest extends BaseWebDriverTest
     {
         _containerHelper.deleteProject(getProjectName(), afterTest);
         _containerHelper.deleteProject(OTHER_PROJECT, false);       // Don't fail if not all tests were requested
+        _userHelper.deleteUsers(afterTest, EDITOR);
     }
 
     @Override
