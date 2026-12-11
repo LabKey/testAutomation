@@ -225,6 +225,7 @@ public class CrawlerTest extends BaseWebDriverTest
     @After
     public void postTest()
     {
+        goToHome(); // Avoid late arriving CSP report
         CspLogUtil.resetCspLogMark();
     }
 

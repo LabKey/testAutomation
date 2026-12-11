@@ -16,6 +16,7 @@
 
 package org.labkey.test.tests.list;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
 import org.junit.Before;
@@ -1822,7 +1823,8 @@ public class ListTest extends BaseWebDriverTest
     {
         // Setup a list with an auto-increment key and a multi-value text choice field.
         String encodedListName = TestDataGenerator.randomDomainName("multiChoiceList", DomainUtils.DomainKind.IntList);
-        String keyName = TestDataGenerator.randomFieldName("'><script>alert(\":(\")</script>'");
+        // GH Issue 968: Can't edit a list item when the key field has a leading '@'
+        String keyName = StringUtils.stripStart(TestDataGenerator.randomFieldName("'><script>alert(\":(\")</script>'"), "@");
         String columnName = TestDataGenerator.randomFieldName("MultiChoiceField");
         String plainValue  = "1";      // no special characters
         String quotedValue1 = "\"2\""; // literal string: "2" (contains double-quote chars)
