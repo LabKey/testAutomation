@@ -15,7 +15,6 @@
  */
 package org.labkey.test.pages;
 
-import org.apache.commons.text.WordUtils;
 import org.jetbrains.annotations.Nullable;
 import org.labkey.test.Locator;
 import org.labkey.test.WebDriverWrapper;
@@ -33,6 +32,7 @@ import org.openqa.selenium.WebElement;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -73,12 +73,26 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
         return isElementPresent(Locators.enginesGridRowForName(engineName));
     }
 
+    /** Makes the engine the site default for every context it can run in. */
     public void setSiteDefault(String engineName)
     {
-        log("Ensure " + engineName + " is the site default engine");
+        setSiteDefault(engineName, EngineContext.values());
+    }
+
+    public void setSiteDefault(String engineName, EngineContext... contexts)
+    {
+        log("Ensure " + engineName + " is the site default engine for " + List.of(contexts));
         EditEngineWindow editEngineWindow = editEngine(engineName);
-        Locator.XPathLocator defaultCheckbox = Locator.id("editEngine_default-inputEl");
-        if (_ext4Helper.isChecked(defaultCheckbox))
+        boolean changed = false;
+        for (EngineContext context : contexts)
+        {
+            if (editEngineWindow.isSiteDefaultEditable(context) && !editEngineWindow.isSiteDefault(context))
+            {
+                editEngineWindow.setSiteDefault(context, true);
+                changed = true;
+            }
+        }
+        if (!changed)
         {
             log(engineName + " is already the site default engine");
             click(Locator.linkWithText("Cancel"));
@@ -86,11 +100,28 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
             return;
         }
         log("Change site default engine to " + engineName);
-        _ext4Helper.checkCheckbox(defaultCheckbox);
         editEngineWindow.clickButton("Submit", 0);
-        acceptAlert();
+        // Taking a context over from another engine asks for confirmation
+        if (getAlertIfPresent() != null)
+            acceptAlert();
         editEngineWindow.waitForClose();
         _ext4Helper.waitForMaskToDisappear();
+    }
+
+    /** The Add menu's entries, keyed by label, with whether each can be chosen. */
+    public Map<String, Boolean> getAddMenuItems()
+    {
+        clickButton("Add", 0);
+        Locator.XPathLocator itemLoc = Locator.id("mainMenu").append(Locator.tagWithClass("div", "x4-menu-item"));
+        waitForElement(itemLoc);
+        Map<String, Boolean> items = new LinkedHashMap<>();
+        for (WebElement item : itemLoc.findElements(getDriver()))
+        {
+            String label = item.getText().split("\n")[0].trim();
+            items.put(label, !item.getAttribute("class").contains("x4-menu-item-disabled"));
+        }
+        clickButton("Add", 0); // close the menu
+        return items;
     }
 
     @LogMethod
@@ -102,6 +133,18 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
     @LogMethod
     public void addEngine(@LoggedParam EngineType type, EngineConfig engineConfig)
     {
+        EditEngineWindow configWindow = openNewEngine(type);
+        engineConfig.configureEngine(configWindow);
+
+        String language = getFormElement(Locator.id("editEngine_languageName-inputEl"));
+
+        configWindow.submit();
+        waitForElement(Locators.enginesGridRowForLanguage(language));
+    }
+
+    /** Opens the edit dialog for a new engine of the type without saving it. */
+    public EditEngineWindow openNewEngine(EngineType type)
+    {
         String menuText = "New " + type + " Engine";
         _ext4Helper.clickExt4MenuButton(false, Locator.id("btn_addEngine"), false, menuText);
         WebElement menuItem = Locator.menuItem(menuText).findOptionalElement(getDriver()).orElse(null);
@@ -110,13 +153,7 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
             mouseOver(menuItem);
             menuItem.click(); // Retry for unresponsive button
         }
-        EditEngineWindow configWindow = new EditEngineWindow();
-        engineConfig.configureEngine(configWindow);
-
-        String language = getFormElement(Locator.id("editEngine_languageName-inputEl"));
-
-        configWindow.submit();
-        waitForElement(Locators.enginesGridRowForLanguage(language));
+        return new EditEngineWindow();
     }
 
     public void deleteEngine(String engineName)
@@ -168,8 +205,7 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
             if (isElementPresent(Locator.id("dockerimage-imageName-labelEl")))
             {
                 String engineName = Locator.id("editEngine_name-inputEl").findElement(getDriver()).getAttribute("value");
-                Locator.XPathLocator defaultCheckbox = Locator.id("editEngine_default-inputEl");
-                if (_ext4Helper.isChecked(defaultCheckbox))
+                if (_ext4Helper.isChecked(EngineContext.REPORT.getCheckbox()))
                 {
                     defaultDockerR = engineName;
                 }
@@ -370,6 +406,27 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
             return _outputFileNameInput.get();
         }
 
+        public String getRunsOn()
+        {
+            return Locator.id("editEngine_runsOn-inputEl").findElement(this).getText();
+        }
+
+        public boolean isSiteDefault(EngineContext context)
+        {
+            return _ext4Helper.isChecked(context.getCheckbox());
+        }
+
+        /** False for a context the engine can't run, or one it is the protected site default for. */
+        public boolean isSiteDefaultEditable(EngineContext context)
+        {
+            return context.getCheckbox().findElement(this).getAttribute("disabled") == null;
+        }
+
+        public void setSiteDefault(EngineContext context, boolean checked)
+        {
+            new Checkbox(context.getCheckbox().findElement(this)).set(checked);
+        }
+
         public void setOutputFileName(String outputFileName)
         {
             _outputFileNameInput.set(outputFileName);
@@ -381,19 +438,49 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
         }
     }
 
+    /** Engine kinds by their "New ... Engine" Add menu label */
     public enum EngineType
     {
-        PERL,
-        JUPYTER_REPORT, // IPYNB
-        REMOTE_R,
-        R,
-        EXTERNAL,
-        R_DOCKER,
+        PERL("Perl"),
+        JUPYTER_REPORT("Jupyter Report"), // IPYNB
+        REMOTE_R("Rserve"),
+        R("R"),
+        EXTERNAL("External"),
+        R_DOCKER("R Docker"),
+        PYTHON("Python"),
         ;
 
+        private final String _label;
+
+        EngineType(String label)
+        {
+            _label = label;
+        }
+
+        @Override
         public String toString()
         {
-            return WordUtils.capitalize(name().toLowerCase().replace("_", " "));
+            return _label;
+        }
+    }
+
+    public enum EngineContext
+    {
+        REPORT("report"),
+        TRANSFORM("transform"),
+        PIPELINE("pipeline"),
+        ;
+
+        private final String _name;
+
+        EngineContext(String name)
+        {
+            _name = name;
+        }
+
+        public Locator.XPathLocator getCheckbox()
+        {
+            return Locator.id("editEngine_default_" + _name + "-inputEl");
         }
     }
 

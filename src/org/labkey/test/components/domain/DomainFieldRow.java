@@ -1312,6 +1312,7 @@ public class DomainFieldRow extends WebDriverComponent<DomainFieldRow.ElementCac
 
     public boolean hasHitSelectionCriteriaBtn()
     {
+        expand();
         return elementCache().hitSelectionCriteriaBtnLoc.existsIn(this);
     }
 

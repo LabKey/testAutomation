@@ -679,7 +679,6 @@ public class SampleTypeFolderExportImportTest extends BaseWebDriverTest
 
         ImportRunCommand importRunCommand = new ImportRunCommand(protocolId, runRecords1);
         importRunCommand.setName("firstRun");
-        importRunCommand.setBatchId(123);
         importRunCommand.execute(createDefaultConnection(), subfolderPath);
 
         List<Map<String, Object>> runRecords2 = new ArrayList<>();
@@ -689,7 +688,6 @@ public class SampleTypeFolderExportImportTest extends BaseWebDriverTest
 
         ImportRunCommand importRunCommand2 = new ImportRunCommand(protocolId, runRecords2);
         importRunCommand2.setName("secondRun");
-        importRunCommand2.setBatchId(124);
         importRunCommand2.execute(createDefaultConnection(), subfolderPath);
 
         goToProjectFolder(getProjectName(), subfolder);

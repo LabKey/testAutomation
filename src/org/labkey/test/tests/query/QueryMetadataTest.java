@@ -20,6 +20,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.test.BaseWebDriverTest;
+import org.labkey.test.Locator;
 import org.labkey.test.categories.Daily;
 import org.labkey.test.components.domain.DomainFieldRow;
 import org.labkey.test.pages.core.admin.BaseSettingsPage.DATE_FORMAT;
@@ -28,6 +29,7 @@ import org.labkey.test.pages.query.SourceQueryPage;
 import org.labkey.test.params.FieldDefinition;
 import org.labkey.test.params.experiment.SampleTypeDefinition;
 import org.labkey.test.params.list.IntListDefinition;
+import org.labkey.test.util.DataRegionTable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -334,7 +336,116 @@ public class QueryMetadataTest extends BaseWebDriverTest
         sourcePage.setMetadataXml(xml);
         checker().withScreenshot("validation-error")
                 .verifyEquals("expecting a validation error for the unsupported multi value type",
-                        "Failed to Save: Column : \"fakeMVFK\" has an invalid fkMultiValued value : \"unsupported\" is not supported.", sourcePage.clickSaveExpectingError());
+                        "Column : \"fakeMVFK\" has an invalid fkMultiValued value : \"unsupported\" is not supported.", sourcePage.clickSaveExpectingError());
+    }
+
+    @Test
+    public void testEditSourceFromMetadataEditorOpensXmlTab()
+    {
+        SourceQueryPage sourcePage = QueryMetadataEditorPage
+                .beginAt(this, getProjectName(), "assay.General." + TEST_ASSAY, "Data")
+                .clickEditSource();
+
+        checker().withScreenshot("edit-source-landing-tab")
+                .verifyEquals("Edit Source from the metadata editor should open on the XML Metadata tab",
+                        "xmlMetadata", sourcePage.getActiveTab());
+    }
+
+    @Test
+    public void testUrlFragmentSelectsTab()
+    {
+        checker().verifyEquals("#metadata should open the XML Metadata tab", "xmlMetadata",
+                openWithFragment("metadata").getActiveTab());
+
+        checker().verifyEquals("#source should open the SQL Source tab", "sqlSource",
+                openWithFragment("source").getActiveTab());
+
+        checker().verifyEquals("an unknown fragment should fall back to SQL Source", "sqlSource",
+                openWithFragment("bogus").getActiveTab());
+
+        checker().verifyEquals("#constructor should fall back to SQL Source", "sqlSource",
+                openWithFragment("constructor").getActiveTab());
+    }
+
+    private SourceQueryPage openWithFragment(String fragment)
+    {
+        goToProjectHome();
+        return SourceQueryPage.beginAtHash(this, getProjectName(), "lists", TEST_LIST, fragment);
+    }
+
+    @Test
+    public void testDataFragmentRunsThePreview()
+    {
+        SourceQueryPage sourcePage = openWithFragment("data");
+
+        checker().verifyEquals("#data should open the Preview Data tab", "previewData", sourcePage.getActiveTab());
+        assertThat(DataRegionTable.DataRegion(getDriver()).waitFor())
+                .as("the preview should have run on load rather than leaving the pane empty")
+                .isNotNull();
+    }
+
+    @Test
+    public void testSchemaBrowserEditQueryLink()
+    {
+        String queryName = "editQueryLinkTest";
+        createDisposableQuery(queryName);
+
+        goToSchemaBrowser();
+        selectQuery("lists", queryName);
+        waitForText("edit query");
+
+        checker().verifyFalse("'edit properties' should be gone; query properties are edited in the query editor",
+                isElementPresent(Locator.linkWithText("edit properties")));
+
+        clickAndWait(Locator.linkWithText("edit query"));
+        SourceQueryPage sourceQueryPage = new SourceQueryPage(getDriver());
+        checker().withScreenshot("edit-query-link")
+                .verifyEquals("'edit query' should open the editor on SQL Source", "sqlSource",
+                        sourceQueryPage.getActiveTab());
+        checker().verifyEquals("'edit query' opened the wrong query", queryName, sourceQueryPage.getName());
+    }
+
+    @Test
+    public void testDeleteQueryThroughTheModal()
+    {
+        String queryName = "deleteModalTest";
+        createDisposableQuery(queryName);
+
+        SourceQueryPage sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
+        checker().verifyTrue("a query the test just created should offer Delete Query", sourcePage.isDeletable());
+        sourcePage.deleteQuery();
+
+        goToSchemaBrowser();
+        selectSchema("lists");
+        waitForElement(Locator.tagWithClass("table", "lk-qd-coltable"));
+        assertElementNotPresent("the deleted query should be gone from the Schema Browser",
+                queryListEntry(queryName));
+    }
+
+    @Test
+    public void testCancelLeavesTheEditor()
+    {
+        SourceQueryPage.beginAt(this, getProjectName(), "lists", TEST_LIST).clickCancel();
+
+        assertThat(getCurrentRelativeURL())
+                .as("Cancel should return to the Schema Browser")
+                .contains("query-begin.view");
+    }
+
+    private void createDisposableQuery(String queryName)
+    {
+        createQuery(getProjectName(), queryName, "lists", disposableSource(), null, false);
+    }
+
+    private String disposableSource()
+    {
+        return "SELECT " + TEST_LIST + ".Key FROM " + TEST_LIST;
+    }
+
+    private Locator queryListEntry(String queryName)
+    {
+        return Locator.tagWithClass("table", "lk-qd-coltable")
+                .append(Locator.tagWithClass("span", "labkey-link")).withText(queryName).notHidden();
     }
 
     @Override

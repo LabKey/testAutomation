@@ -103,7 +103,7 @@ public class PythonHelper
         config.setLanguage("Python");
         config.setExtensions("py");
         config.setVersion(pythonVersion);
-        scripts.addEngine(ConfigureReportsAndScriptsPage.EngineType.EXTERNAL, config);
+        scripts.addEngine(ConfigureReportsAndScriptsPage.EngineType.PYTHON, config);
 
         return pythonVersion;
     }

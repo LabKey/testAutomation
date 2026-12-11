@@ -137,7 +137,6 @@ public class ScatterPlotTest extends GenericChartsTest
 
         ImportRunCommand importRunCommand = new ImportRunCommand(protocolId, runRecords);
         importRunCommand.setName("firstRun");
-        importRunCommand.setBatchId(123);
         importRunCommand.execute(createDefaultConnection(), getProjectName());
 
         List<Map<String, Object>> run2Records = new ArrayList<>();
@@ -147,7 +146,6 @@ public class ScatterPlotTest extends GenericChartsTest
 
         ImportRunCommand importRunCommand2 = new ImportRunCommand(protocolId, run2Records);
         importRunCommand2.setName("secondRun");
-        importRunCommand2.setBatchId(124);
         ImportRunResponse execute = importRunCommand2.execute(createDefaultConnection(), getProjectName());
 
         // create an unfiltered chart
