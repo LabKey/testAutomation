@@ -84,7 +84,6 @@ public class SecurityTest extends BaseWebDriverTest
     private static final String CLONE_TARGET_USER = "clone_target@security.test";
     private static final String APP_ADMIN_CLONE_TARGET_USER = "appadmin_clone_target@security.test";
     private static final String PRIVILEGED_CLONE_TARGET_USER = "privileged_clone_target@security.test";
-    private static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
     protected static final String TO_BE_DELETED_USER = "delete_me@security.test";
     protected static final String SITE_ADMIN_USER = "siteadmin_securitytest@security.test";
     protected static final String NOT_FOUND_ERROR = "notFound";
@@ -129,8 +128,6 @@ public class SecurityTest extends BaseWebDriverTest
 
         _userHelper.deleteUsers(false, ADMIN_USER_TEMPLATE, NORMAL_USER_TEMPLATE, PROJECT_ADMIN_USER, NORMAL_USER, SITE_ADMIN_USER, TO_BE_DELETED_USER, ADDED_USER, CLONE_SOURCE_USER, CLONE_TARGET_USER, APP_ADMIN_CLONE_TARGET_USER, PRIVILEGED_CLONE_TARGET_USER);
 
-        // Back to the harness baseline; the harness restores the server's original value after the class
-        setAuthenticationParameter(ALLOW_GUEST_ACCESS, true);
         DbLoginUtils.resetDbLoginConfig(createDefaultConnection());
     }
 
@@ -319,24 +316,29 @@ public class SecurityTest extends BaseWebDriverTest
         checker().verifyEquals("Basic auth as 'guest' should succeed while guest access is allowed",
                 HttpStatus.SC_OK, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
 
-        setAuthenticationParameter(ALLOW_GUEST_ACCESS, false);
+        setGuestAccessAllowed(false);
+        try
+        {
+            checker().verifyEquals("Anonymous API request should be rejected when guest account is disabled",
+                    HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "GET", null, null, null).getResponseCode());
+            // Basic auth with the reserved "guest" username must not resurrect the guest account
+            checker().verifyEquals("Basic auth as 'guest' should be rejected when guest account is disabled",
+                    HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
 
-        checker().verifyEquals("Anonymous API request should be rejected when guest account is disabled",
-                HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "GET", null, null, null).getResponseCode());
-        // Basic auth with the reserved "guest" username must not resurrect the guest account
-        checker().verifyEquals("Basic auth as 'guest' should be rejected when guest account is disabled",
-                HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
+            goToHome();
+            signOut();
 
-        goToHome();
-        signOut();
+            // Validate that the user is shown a login screen.
+            checker().withScreenshot("disableGuestAccountTest")
+                    .verifyTrue("Should be on login page when guest account is disabled",
+                            isElementPresent(Locator.tagWithName("form", "login")));
 
-        // Validate that the user is shown a login screen.
-        checker().withScreenshot("disableGuestAccountTest")
-                .verifyTrue("Should be on login page when guest account is disabled",
-                        isElementPresent(Locator.tagWithName("form", "login")));
-
-        signIn();
-        setAuthenticationParameter(ALLOW_GUEST_ACCESS, true);
+            signIn();
+        }
+        finally
+        {
+            setGuestAccessAllowed(true);
+        }
     }
 
     @LogMethod

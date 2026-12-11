@@ -1221,7 +1221,7 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
         if (!_originalAllowGuestAccess)
         {
             TestLogger.log("Allowing guest access for the duration of the test");
-            setAuthenticationParameter(ALLOW_GUEST_ACCESS, true);
+            setGuestAccessAllowed(true);
         }
     }
 
@@ -1230,27 +1230,52 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
      */
     protected void resetGuestAccess()
     {
+        RuntimeException failure = null;
+        try
+        {
+            if (Boolean.FALSE.equals(_originalAllowGuestAccess))
+            {
+                TestLogger.log("Restoring original guest access setting");
+                setGuestAccessAllowed(false);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failure = e;
+        }
+        _originalAllowGuestAccess = null;
+
         if (!_guestReadGrants.isEmpty())
         {
             TestLogger.log("Removing guest read access granted for the test");
             for (String path : _guestReadGrants)
             {
-                ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
-                permissionsHelper.removeRoleAssignment(permissionsHelper.getGroupId(GUESTS_GROUP), PermissionsHelper.toRole(PermissionsHelper.READER_ROLE), path);
+                try
+                {
+                    ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
+                    permissionsHelper.removeRoleAssignment(permissionsHelper.getGroupId(GUESTS_GROUP), PermissionsHelper.toRole(PermissionsHelper.READER_ROLE), path);
+                }
+                catch (RuntimeException e)
+                {
+                    if (failure == null)
+                        failure = e;
+                    else
+                        failure.addSuppressed(e);
+                }
             }
             _guestReadGrants.clear();
         }
 
-        if (_originalAllowGuestAccess == null)
-            return;
+        if (failure != null)
+            throw failure;
+    }
 
-        if (!_originalAllowGuestAccess)
-        {
-            TestLogger.log("Restoring original guest access setting");
-            setAuthenticationParameter(ALLOW_GUEST_ACCESS, false);
-        }
-
-        _originalAllowGuestAccess = null;
+    /** Fails if the server refuses the change; only a site admin can make it */
+    protected void setGuestAccessAllowed(boolean allowed)
+    {
+        int status = setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed);
+        if (status != HttpStatus.SC_OK)
+            throw new IllegalStateException("Failed to " + (allowed ? "allow" : "disallow") + " guest access: HTTP " + status);
     }
 
     private static Map<String, Boolean> _originalFeatureFlags = new HashMap<>();
