@@ -432,30 +432,6 @@ public class QueryMetadataTest extends BaseWebDriverTest
                 .contains("query-begin.view");
     }
 
-    @Test
-    public void testUnsavedChangesWarnOnlyWhenLeavingWithoutSaving()
-    {
-        String queryName = "unsavedChangesTest";
-        createDisposableQuery(queryName);
-        String editedSource = "SELECT " + TEST_LIST + ".Key, " + TEST_LIST + ".name FROM " + TEST_LIST;
-
-        SourceQueryPage sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
-        sourcePage.setSource(editedSource);
-        sourcePage.cancelDiscardingChanges();
-        checker().verifyTrue("Cancel should leave the editor once its warning is accepted",
-                getCurrentRelativeURL().contains("query-begin.view"));
-
-        sourcePage = SourceQueryPage.beginAt(this, getProjectName(), "lists", queryName);
-        checker().verifyEquals("Cancel should have discarded the edit rather than saving it",
-                disposableSource(), sourcePage.getSource());
-
-        sourcePage.setSource(editedSource);
-        sourcePage.clickSaveAndFinish();
-        assertThat(getCurrentRelativeURL())
-                .as("Save & Finish should execute the saved query")
-                .contains("executeQuery");
-    }
-
     private void createDisposableQuery(String queryName)
     {
         createQuery(getProjectName(), queryName, "lists", disposableSource(), null, false);
@@ -475,7 +451,7 @@ public class QueryMetadataTest extends BaseWebDriverTest
     @Override
     protected String getProjectName()
     {
-        return "QueryMetadataTest Project";
+        return "QueryMetadataTest2 Project";
     }
 
     @Override

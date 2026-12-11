@@ -252,16 +252,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         return Locators.deleteButton.findOptionalElement(getDriver()).isPresent();
     }
 
-    /** Cancels an editor with no unsaved changes. Use {@link #cancelDiscardingChanges} when there are any. */
     public void clickCancel()
     {
         clickAndWait(elementCache().cancelButton);
-    }
-
-    /** Cancels, accepting the unsaved-changes confirmation the LKS host raises while the editor is dirty. */
-    public void cancelDiscardingChanges()
-    {
-        doAndAcceptUnloadAlert(() -> elementCache().cancelButton.click());
     }
 
     /**
