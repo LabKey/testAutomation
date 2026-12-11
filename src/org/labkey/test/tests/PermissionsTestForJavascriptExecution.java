@@ -114,11 +114,11 @@ public class PermissionsTestForJavascriptExecution extends BaseWebDriverTest
         SourceQueryPage sourceQueryPage = metadataPage.clickEditSource();
         sourceQueryPage.setMetadataXml(XML_METADATA_2);
         Assert.assertEquals("Incorrect error message",
-                "Failed to Save: An exception occurred: For permissions to use JavaScriptDisplayColumn, contact your system administrator",
+                "An exception occurred: For permissions to use JavaScriptDisplayColumn, contact your system administrator",
                 sourceQueryPage.clickSaveExpectingError());
         sourceQueryPage.setMetadataXml(XML_METADATA_1);
         Assert.assertEquals("Incorrect error message",
-                "Failed to Save: An exception occurred: Illegal element <onClick>. For permissions to use this element, contact your system administrator",
+                "An exception occurred: Illegal element <onClick>. For permissions to use this element, contact your system administrator",
                 sourceQueryPage.clickSaveExpectingError());
         stopImpersonating();
 
