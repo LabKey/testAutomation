@@ -111,6 +111,7 @@ public class SecurityTest extends BaseWebDriverTest
 
     protected void doSetup()
     {
+        allowGuestsToRead("home");
         _containerHelper.createProject(PROJECT_NAME, null);
         _userHelper.createUser(CLONE_SOURCE_USER);
         new ApiPermissionsHelper(PROJECT_NAME).addMemberToRole(CLONE_SOURCE_USER, EDITOR_ROLE, PermissionsHelper.MemberType.user, PROJECT_NAME);

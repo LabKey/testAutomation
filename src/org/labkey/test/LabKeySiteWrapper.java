@@ -62,6 +62,7 @@ import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.Maps;
 import org.labkey.test.util.OptionalFeatureHelper;
 import org.labkey.test.util.PasswordUtil;
+import org.labkey.test.util.PermissionsHelper;
 import org.labkey.test.util.PipelineStatusTable;
 import org.labkey.test.util.PortalHelper;
 import org.labkey.test.util.SimpleHttpRequest;
@@ -84,9 +85,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -1181,7 +1184,27 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     }
 
     private static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
+    private static final String GUESTS_GROUP = "Guests";
     private static Boolean _originalAllowGuestAccess = null;
+    private static final Set<String> _guestReadGrants = new LinkedHashSet<>();
+
+    /**
+     * Give guests Reader in folders that new servers keep private, such as /home, until {@link #resetGuestAccess()}.
+     * For tests of the signed-out experience, which starts at the home page.
+     */
+    protected static void allowGuestsToRead(String... containerPaths)
+    {
+        String readerRole = PermissionsHelper.toRole(PermissionsHelper.READER_ROLE);
+        for (String path : containerPaths)
+        {
+            ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
+            if (!permissionsHelper.getGroupRoles(path, GUESTS_GROUP).contains(readerRole))
+            {
+                permissionsHelper.addMemberToRole(GUESTS_GROUP, PermissionsHelper.READER_ROLE, PermissionsHelper.MemberType.siteGroup, path);
+                _guestReadGrants.add(path);
+            }
+        }
+    }
 
     /**
      * Many tests assume guest access, which new servers turn off. Intended for use by base tests only.
@@ -1207,6 +1230,17 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
      */
     protected void resetGuestAccess()
     {
+        if (!_guestReadGrants.isEmpty())
+        {
+            TestLogger.log("Removing guest read access granted for the test");
+            for (String path : _guestReadGrants)
+            {
+                ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
+                permissionsHelper.removeRoleAssignment(permissionsHelper.getGroupId(GUESTS_GROUP), PermissionsHelper.toRole(PermissionsHelper.READER_ROLE), path);
+            }
+            _guestReadGrants.clear();
+        }
+
         if (_originalAllowGuestAccess == null)
             return;
 
