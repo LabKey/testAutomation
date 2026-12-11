@@ -202,6 +202,8 @@ public class CrawlerTest extends BaseWebDriverTest
                 throw expectedError;
             }
         }
+
+        goToHome(); // Avoid late arriving CSP report
     }
 
     private String getInjectUrl(String injectionParam)
@@ -225,7 +227,6 @@ public class CrawlerTest extends BaseWebDriverTest
     @After
     public void postTest()
     {
-        goToHome(); // Avoid late arriving CSP report
         CspLogUtil.resetCspLogMark();
     }
 
