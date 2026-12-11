@@ -49,8 +49,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     @Override
     protected void waitForPage()
     {
-        // The React app mounts after the page load completes and renders a spinner until the query definition
-        // arrives, so without this every accessor races the mount rather than just the ones that wait themselves.
+        // The app mounts after the page load completes, so without this every accessor races the mount.
         waitForElement(Locators.editor, WAIT_FOR_JAVASCRIPT);
     }
 
@@ -73,20 +72,15 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         return new SourceQueryPage(webDriverWrapper.getDriver());
     }
 
-    /** The event key of the tab currently showing, for asserting where a link landed. */
     public String getActiveTab()
     {
-        // Scoped to the editor: anything else on the page with tabs would otherwise match first and yield a null
-        // data-event-key, which the assertions would silently compare against.
+        // Scoped to the editor: another tab set on the page would match first and yield a null event key.
         Locator.XPathLocator selected = Locators.editor.append(Locator.tagWithAttribute("a", "aria-selected", "true"));
-        // The React app mounts after the page load completes, so there is no selected tab for a moment.
         return waitForElement(selected, WAIT_FOR_JAVASCRIPT).getAttribute("data-event-key");
     }
 
     private void selectTab(String eventKey)
     {
-        // The React app mounts after the page load completes, so callers arriving straight from a navigation can
-        // reach this before the tabs exist.
         waitForElement(Locators.tab(eventKey), WAIT_FOR_JAVASCRIPT);
         Locators.tab(eventKey).findElement(getDriver()).click();
         shortWait().until(d -> "true".equals(Locators.tab(eventKey).findElement(d).getAttribute("aria-selected")));
@@ -122,13 +116,11 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public DataRegionTable viewData(Duration timeout)
     {
-        // Executing rather than just selecting the tab: the editor re-runs the preview only when the source
-        // changed since its last run, so selecting it may emit no update signal to wait for (hanging until the
-        // timeout) or quietly leave the previous run's grid in place. A run always produces a fresh one.
+        // Executing, not just selecting the tab: the editor re-runs only when the source changed, so selecting
+        // may emit no update signal to wait for.
         return clickExecute(timeout);
     }
 
-    /** Run the current source and switch to "Preview Data". */
     public DataRegionTable clickExecute()
     {
         return clickExecute(Duration.ofSeconds(30));
@@ -136,8 +128,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public DataRegionTable clickExecute(Duration timeout)
     {
-        // Execute lives on the two editor tabs only, and executing switches away to Preview Data, so a second
-        // call would find no button in the active pane. Go back to the source first.
+        // Execute lives on the editor tabs only, and executing switches away, so a second call finds no button.
         if (PREVIEW_DATA_TAB.equals(getActiveTab()))
             viewSource();
         doAndWaitForPageSignal(() -> elementCache().executeButton().click(), DataRegion.UPDATE_SIGNAL,
@@ -233,13 +224,11 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
     public String clickSaveExpectingError()
     {
-        // Watch the previous banner clear, as clickSave does: two failing saves in a row would otherwise read the
-        // first one's text back before React had replaced it.
+        // Two failing saves in a row would otherwise read the first one's text back.
         Optional<WebElement> previousError = Locators.saveErrorAlert.findOptionalElement(getDriver());
         elementCache().saveButton.click();
         previousError.ifPresent(error -> shortWait().until(ExpectedConditions.stalenessOf(error)));
-        // Not Locators.dangerAlert: the parse-error list and the "Saved with parse errors" banner are danger-styled
-        // too, and on a query that already has errors one of those matches first, before the save has even returned.
+        // Not dangerAlert: the parse-error list and the "Saved with parse errors" banner are danger-styled too.
         return waitForElement(Locators.saveErrorAlert, WAIT_FOR_JAVASCRIPT).getText();
     }
 
@@ -281,12 +270,9 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
      */
     public List<String> clickExecuteExpectingErrors()
     {
-        // As in clickExecute: Execute lives on the editor tabs only, so a call that follows one has to go back
-        // to the source first or find no button in the active pane.
         if (PREVIEW_DATA_TAB.equals(getActiveTab()))
             viewSource();
-        // Execute empties the error list before the run, so waiting for it to fill again waits on this run
-        // rather than matching whatever the last save left behind.
+        // Execute empties the list first, so waiting for it to fill waits on this run, not the last save's.
         elementCache().executeButton().click();
         waitFor(() -> !getParseErrors().isEmpty(), "The preview reported no errors", WAIT_FOR_JAVASCRIPT);
         return getParseErrors();
@@ -295,8 +281,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     /** The parse errors listed under the code on the tab that is showing. */
     public List<String> getParseErrors()
     {
-        // Scoped to the active pane: every tab's pane stays mounted and is only hidden with CSS, and getText()
-        // returns "" for an element that is not displayed, so an unscoped search can yield a list of blanks.
+        // Scoped to the active pane: every pane stays mounted, and getText() returns "" for a hidden one.
         return Locator.tagWithClass("div", "tab-pane").withClass("active")
                 .append(Locator.tagWithClass("ul", "query-editor__errors")).append(Locator.tag("li"))
                 .findElements(getDriver()).stream().map(WebElement::getText).toList();
@@ -306,8 +291,7 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
     public boolean isSourceEditable()
     {
         viewSource();
-        // The in-pane message is only rendered for a user who can save; one who cannot gets a top-level banner and
-        // no Save button instead, so checking the pane alone would call a read-only editor editable.
+        // The in-pane message renders only for a user who can save; one who cannot gets a top-level banner.
         if (!isEditable())
             return false;
         return !Locators.pane(SQL_SOURCE_TAB)
@@ -341,7 +325,6 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
 
         public static Locator.XPathLocator tab(String eventKey)
         {
-            // Scoped to the editor, as getActiveTab is: another tab set on the page would otherwise match first.
             return editor.append(Locator.tagWithAttribute("a", "data-event-key", eventKey));
         }
 
