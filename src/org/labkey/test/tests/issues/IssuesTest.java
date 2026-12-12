@@ -53,6 +53,7 @@ import org.labkey.test.util.IssuesHelper;
 import org.labkey.test.util.LogMethod;
 import org.labkey.test.util.Maps;
 import org.labkey.test.util.PortalHelper;
+import org.labkey.test.pages.query.SourceQueryPage;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
@@ -674,7 +675,7 @@ public class IssuesTest extends BaseWebDriverTest
         setFormElement(Locator.name("ff_newQueryName"), "xxyzzy");
         selectOptionByText(Locator.name("ff_baseTableName"), "issues");
         clickButton("Create and Edit Source");
-        _ext4Helper.clickExt4Tab("Data");
+        new SourceQueryPage(getDriver()).viewData();
 
         waitForText(WAIT_FOR_JAVASCRIPT, ISSUE_TITLE_0);
         waitForText(WAIT_FOR_JAVASCRIPT, ISSUE_TITLE_1);
