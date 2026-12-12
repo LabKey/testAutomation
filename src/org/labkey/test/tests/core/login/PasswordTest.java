@@ -18,6 +18,7 @@ package org.labkey.test.tests.core.login;
 
 import org.apache.hc.core5.http.HttpStatus;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.remoteapi.CommandException;
@@ -82,6 +83,12 @@ public class PasswordTest extends BaseWebDriverTest
 
         Connection cn = createDefaultConnection();
         DbLoginUtils.resetDbLoginConfig(cn);
+    }
+
+    @BeforeClass
+    public static void allowGuestsToReadHome()
+    {
+        allowGuestsToRead("home");
     }
 
     @Before

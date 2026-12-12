@@ -62,11 +62,13 @@ import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.Maps;
 import org.labkey.test.util.OptionalFeatureHelper;
 import org.labkey.test.util.PasswordUtil;
+import org.labkey.test.util.PermissionsHelper;
 import org.labkey.test.util.PipelineStatusTable;
 import org.labkey.test.util.PortalHelper;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.TestLogger;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.labkey.test.util.TextSearcher;
 import org.labkey.test.util.Timer;
 import org.labkey.test.util.core.login.DbLoginUtils;
@@ -83,9 +85,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -1177,6 +1181,101 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     public void goToExternalToolPage()
     {
         clickUserMenuItem("External Tool Access");
+    }
+
+    private static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
+    private static final String GUESTS_GROUP = "Guests";
+    private static Boolean _originalAllowGuestAccess = null;
+    private static final Set<String> _guestReadGrants = new LinkedHashSet<>();
+
+    /**
+     * Give guests Reader in folders that new servers keep private, such as /home, until {@link #resetGuestAccess()}.
+     * For tests of the signed-out experience, which starts at the home page.
+     */
+    protected static void allowGuestsToRead(String... containerPaths)
+    {
+        String readerRole = PermissionsHelper.toRole(PermissionsHelper.READER_ROLE);
+        for (String path : containerPaths)
+        {
+            ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
+            if (!permissionsHelper.getGroupRoles(path, GUESTS_GROUP).contains(readerRole))
+            {
+                permissionsHelper.addMemberToRole(GUESTS_GROUP, PermissionsHelper.READER_ROLE, PermissionsHelper.MemberType.siteGroup, path);
+                _guestReadGrants.add(path);
+            }
+        }
+    }
+
+    /**
+     * Many tests assume guest access, which new servers turn off. Intended for use by base tests only.
+     * Currently only {@link BaseWebDriverTest}, which calls {@link #resetGuestAccess()} after each test class.
+     */
+    protected void enableGuestAccess()
+    {
+        if (TestProperties.isPrimaryUserAppAdmin())
+            return; // App admin lacks the permission to change authentication settings
+
+        if (_originalAllowGuestAccess == null)
+            _originalAllowGuestAccess = Boolean.TRUE.equals(AuthenticationAPIUtils.getGlobalSetting(ALLOW_GUEST_ACCESS, createDefaultConnection()));
+
+        if (!_originalAllowGuestAccess)
+        {
+            TestLogger.log("Allowing guest access for the duration of the test");
+            setGuestAccessAllowed(true);
+        }
+    }
+
+    /**
+     * Restore the guest access setting that {@link #enableGuestAccess()} found. Uses no browser, so it's safe after teardown.
+     */
+    protected void resetGuestAccess()
+    {
+        RuntimeException failure = null;
+        try
+        {
+            if (Boolean.FALSE.equals(_originalAllowGuestAccess))
+            {
+                TestLogger.log("Restoring original guest access setting");
+                setGuestAccessAllowed(false);
+            }
+        }
+        catch (RuntimeException e)
+        {
+            failure = e;
+        }
+        _originalAllowGuestAccess = null;
+
+        if (!_guestReadGrants.isEmpty())
+        {
+            TestLogger.log("Removing guest read access granted for the test");
+            for (String path : _guestReadGrants)
+            {
+                try
+                {
+                    ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
+                    permissionsHelper.removeRoleAssignment(permissionsHelper.getGroupId(GUESTS_GROUP), PermissionsHelper.toRole(PermissionsHelper.READER_ROLE), path);
+                }
+                catch (RuntimeException e)
+                {
+                    if (failure == null)
+                        failure = e;
+                    else
+                        failure.addSuppressed(e);
+                }
+            }
+            _guestReadGrants.clear();
+        }
+
+        if (failure != null)
+            throw failure;
+    }
+
+    /** Fails if the server refuses the change; only a site admin can make it */
+    protected void setGuestAccessAllowed(boolean allowed)
+    {
+        int status = setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed);
+        if (status != HttpStatus.SC_OK)
+            throw new IllegalStateException("Failed to " + (allowed ? "allow" : "disallow") + " guest access: HTTP " + status);
     }
 
     private static Map<String, Boolean> _originalFeatureFlags = new HashMap<>();
