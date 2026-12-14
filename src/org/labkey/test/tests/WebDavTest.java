@@ -193,6 +193,37 @@ public class WebDavTest extends BaseWebDriverTest
         assertTrue("Moved HTML should exist", editor.exists(baseWebDavUrl + "moved.html"));
     }
 
+    // GH Issue 1972
+    @Test
+    public void testInlineDisposition() throws Exception
+    {
+        Sardine editor = SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword());
+
+        log("Verify XML isn't checked for script, since it always downloads");
+        String scriptXml = "<data><x:script xmlns:x=\"http://www.w3.org/1999/xhtml\">alert(1)</x:script></data>";
+        editor.put(baseWebDavUrl + "disposition.xml", scriptXml.getBytes(StandardCharsets.UTF_8));
+        assertTrue("XML should download", getContentDisposition("disposition.xml").startsWith("attachment"));
+        assertTrue("XML should download even when asked for inline", getContentDisposition("disposition.xml?contentDisposition=inline").startsWith("attachment"));
+
+        log("Verify inline-safe types can still open in the browser");
+        editor.put(baseWebDavUrl + "disposition.svg", CLEAN_SVG.getBytes(StandardCharsets.UTF_8));
+        editor.put(baseWebDavUrl + "disposition.txt", TEXT.getBytes(StandardCharsets.UTF_8));
+        assertFalse("SVG shouldn't be forced to download", getContentDisposition("disposition.svg").startsWith("attachment"));
+        assertEquals("Text should open inline when asked", "inline", getContentDisposition("disposition.txt?contentDisposition=inline"));
+    }
+
+    private String getContentDisposition(String fileAndQuery) throws IOException
+    {
+        SimpleHttpRequest request = new SimpleHttpRequest(baseWebDavUrl + fileAndQuery);
+        request.setLogin(EDITOR.getEmail(), EDITOR.getPassword());
+        SimpleHttpResponse response = request.getResponse();
+        assertEquals("Wrong response for " + fileAndQuery, HttpStatus.SC_OK, response.getResponseCode());
+        return response.getResponseHeaderFields().entrySet().stream()
+            .filter(e -> "Content-Disposition".equalsIgnoreCase(e.getKey()))
+            .map(e -> String.join(",", e.getValue()))
+            .findFirst().orElse("");
+    }
+
     private void assertForbidden(Sardine sardine, String targetFile, ThrowingRunnable action) throws IOException
     {
         SardineException e = assertThrows("Expected 403 creating " + targetFile, SardineException.class, action);
