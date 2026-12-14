@@ -79,10 +79,7 @@ public class ExportMenu extends WebDriverComponent<Component.ElementCache>
     public File exportStorageMap()
     {
         _menu.expand();
-        WebElement exportButton = Locator.tag("li")
-                .withDescendant(Locator.tagWithClass("span", "export-menu-icon"))
-                .containing("Storage Map (Excel)")
-                .findElement(this);
+        WebElement exportButton = getExportButton("Storage Map (Excel)");
         return getWrapper().doAndWaitForDownload(exportButton::click);
     }
 
@@ -99,6 +96,35 @@ public class ExportMenu extends WebDriverComponent<Component.ElementCache>
         exportButton.click();
 
         return new TabSelectionExportDialog(this.getDriver());
+    }
+
+    public SequenceExportDialog openFastaExport(String entityNoun)
+    {
+        getExportMenuItem(GridBar.ExportType.FASTA).click();
+        return new SequenceExportDialog(getDriver(), entityNoun);
+    }
+
+    // Clicks without waiting for a download, for exports the server rejects
+    public void clickExportOption(GridBar.ExportType exportType)
+    {
+        getExportMenuItem(exportType).click();
+    }
+
+    public boolean hasExportOption(GridBar.ExportType exportType)
+    {
+        _menu.expand();
+        boolean present = !Locator.css("span.export-menu-icon").withClass(exportType.buttonCssClass()).findElements(this).isEmpty();
+        _menu.collapse();
+        return present;
+    }
+
+    public WebElement getExportButton(String label)
+    {
+        _menu.expand();
+        return Locator.tag("li")
+                .withDescendant(Locator.tagWithClass("span", "export-menu-icon"))
+                .containing(label)
+                .findElement(this);
     }
 
     private WebElement getExportMenuItem(GridBar.ExportType exportType)
