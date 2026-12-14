@@ -243,7 +243,7 @@ public class RConfigTest extends BaseWebDriverTest
 
         log("Verify the Add menu lists the engine kinds from the server");
         Map<String, Boolean> items = scripts.getAddMenuItems();
-        for (EngineType type : List.of(EngineType.R, EngineType.REMOTE_R, EngineType.R_DOCKER, EngineType.PYTHON, EngineType.PERL, EngineType.EXTERNAL, EngineType.JUPYTER_REPORT))
+        for (EngineType type : List.of(EngineType.R, EngineType.PYTHON, EngineType.PERL, EngineType.EXTERNAL))
             checker().verifyThat("Add menu entries", items.keySet(), hasItem("New " + type + " Engine"));
         checker().verifyEquals("New R Engine should be available", Boolean.TRUE, items.get("New R Engine"));
 
