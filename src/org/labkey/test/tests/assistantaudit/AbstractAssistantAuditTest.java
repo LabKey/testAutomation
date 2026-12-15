@@ -304,7 +304,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         return new AuditResult(runId, System.getenv(BUILD_URL_ENV), LocalDateTime.now(), System.getProperty(MODEL_PROP),
                 auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? ADMINISTRATOR : auditCase.role(),
-                startPage != null ? startPage : auditCase.startPage(), response, followUpResponse,
+                startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response, followUpResponse,
                 new ArrayList<>(links), elapsedSeconds, error, extras);
     }
 

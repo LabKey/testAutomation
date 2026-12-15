@@ -69,7 +69,7 @@ public class AuditMatrix
     public static final String COL_START_PAGE = "Start page";
 
     private static final List<String> RESULT_COLUMNS = List.of("Run ID", "Build", "Date", "Model", "Test ID", "Test sheet", "Repeat",
-            "Tier", "Role", "Start page", "Response", "Follow-up response", "Links", "Elapsed (s)", "Error");
+            "Tier", "Role", "Start page", "Prompt", "Response", "Follow-up response", "Links", "Elapsed (s)", "Error");
     private static final int MAX_TEXT_LENGTH = SpreadsheetVersion.EXCEL2007.getMaxTextLength();
 
     private final XSSFWorkbook _workbook;
@@ -192,6 +192,7 @@ public class AuditMatrix
         setText(row, "Tier", result.tier());
         setText(row, "Role", result.role());
         setText(row, "Start page", result.startPage());
+        setText(row, "Prompt", result.prompt());
         setText(row, "Response", result.response());
         setText(row, "Follow-up response", result.followUpResponse());
         setText(row, "Links", String.join("\n", result.links()));
@@ -320,7 +321,7 @@ public class AuditMatrix
      * @param extras assistant-specific Results columns, added to the sheet when first used
      */
     public record AuditResult(String runId, @Nullable String buildUrl, LocalDateTime date, String model, String testId, String testSheet, int repeat,
-                              String tier, String role, String startPage, String response, String followUpResponse,
+                              String tier, String role, String startPage, String prompt, String response, String followUpResponse,
                               List<String> links, @Nullable Double elapsedSeconds, String error, Map<String, String> extras)
     {
     }
