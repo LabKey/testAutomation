@@ -52,11 +52,20 @@ public class UserDetailsPanel extends WebDriverComponent<Component<?>.ElementCac
     public String getSelectedUser()
     {
         // The heading reads "User Details" until the selected user's properties load
-        String loaded = WebDriverWrapper.waitFor(() -> {
+        WebDriverWrapper.waitFor(() -> !"User Details".equals(getHeading()), 2000);
+        return getHeading();
+    }
+
+    /**
+     * Waits for the heading to show this user, since it can still show the previously selected one briefly.
+     */
+    public String getSelectedUser(String displayName)
+    {
+        WebDriverWrapper.waitFor(() -> {
             String heading = getHeading();
-            return "User Details".equals(heading) ? null : heading;
+            return heading != null && heading.startsWith(displayName);
         }, 2000);
-        return loaded != null ? loaded : getHeading();
+        return getHeading();
     }
 
     private String getHeading()
