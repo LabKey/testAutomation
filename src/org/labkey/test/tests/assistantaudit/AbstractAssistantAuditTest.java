@@ -16,7 +16,6 @@
 package org.labkey.test.tests.assistantaudit;
 
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -46,7 +45,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -136,17 +134,9 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     }
 
     /**
-     * @return Product / tier values another audit test runs, e.g. one needing a differently configured project
+     * @return the canonical form of the case's Start page, its default when blank, or null if this test doesn't support it
      */
-    protected Set<String> getSkippedTiers()
-    {
-        return Set.of();
-    }
-
-    /**
-     * @return the canonical form of a Start page value, or null if this test doesn't support it
-     */
-    protected abstract @Nullable String normalizeStartPage(@NotNull String startPage);
+    protected abstract @Nullable String normalizeStartPage(AuditCase auditCase);
 
     /**
      * Navigates to {@code startPage} as the current user and opens the assistant there.
@@ -196,15 +186,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         File output = FileUtil.appendName(ArtifactCollector.ensureDumpDir(getClass().getSimpleName()), "AssistantAudit-" + runId + ".xlsx");
 
         AuditMatrix matrix = new AuditMatrix(input, output);
-        List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
-                .filter(auditCase -> {
-                    boolean skip = containsIgnoreCase(getSkippedTiers(), auditCase.tier());
-                    if (skip)
-                        log("Skipping case %s: tier '%s' is run by another test".formatted(auditCase.testId(), auditCase.tier()));
-                    return !skip;
-                })
-                .toList();
-        assertFalse("Every case of " + getTestSheets() + " is for a skipped tier", cases.isEmpty());
+        List<AuditCase> cases = matrix.getCases(getTestSheets());
         log("Running %d case(s) x %d repeat(s) from %s".formatted(cases.size(), repeats, input));
 
         int errors = 0;
@@ -251,7 +233,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         ProductKey product = allTiers ? _originalProduct : getIgnoreCase(getTierProducts(), auditCase.tier());
         boolean admin = ADMINISTRATOR_LABELS.contains(auditCase.role().trim().toLowerCase());
         TestUser user = admin ? null : _users.get(auditCase.role().trim().toLowerCase());
-        String startPage = normalizeStartPage(auditCase.startPage());
+        String startPage = normalizeStartPage(auditCase);
         if (auditCase.prompt().isEmpty())
             error = "Matrix row has no Prompt";
         else if (!allTiers && product == null)
