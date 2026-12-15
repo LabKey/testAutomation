@@ -207,6 +207,7 @@ public class ClientAPITest extends BaseWebDriverTest
     public static void setupProject() throws Exception
     {
         ClientAPITest init = getCurrentTest();
+        allowGuestsToRead("home");
         init._containerHelper.createProject(OTHER_PROJECT, null);
         init._containerHelper.createProject(PROJECT_NAME, null);
 

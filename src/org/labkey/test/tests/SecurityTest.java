@@ -20,7 +20,6 @@ import org.apache.hc.core5.http.HttpStatus;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
-import org.labkey.remoteapi.Connection;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.Locators;
@@ -37,7 +36,6 @@ import org.labkey.test.util.ApiPermissionsHelper;
 import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.LogMethod;
 import org.labkey.test.util.LoggedParam;
-import org.labkey.test.util.OptionalFeatureHelper;
 import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.PermissionsHelper;
 import org.labkey.test.util.PortalHelper;
@@ -112,6 +110,7 @@ public class SecurityTest extends BaseWebDriverTest
 
     protected void doSetup()
     {
+        allowGuestsToRead("home");
         _containerHelper.createProject(PROJECT_NAME, null);
         _userHelper.createUser(CLONE_SOURCE_USER);
         new ApiPermissionsHelper(PROJECT_NAME).addMemberToRole(CLONE_SOURCE_USER, EDITOR_ROLE, PermissionsHelper.MemberType.user, PROJECT_NAME);
@@ -129,10 +128,7 @@ public class SecurityTest extends BaseWebDriverTest
 
         _userHelper.deleteUsers(false, ADMIN_USER_TEMPLATE, NORMAL_USER_TEMPLATE, PROJECT_ADMIN_USER, NORMAL_USER, SITE_ADMIN_USER, TO_BE_DELETED_USER, ADDED_USER, CLONE_SOURCE_USER, CLONE_TARGET_USER, APP_ADMIN_CLONE_TARGET_USER, PRIVILEGED_CLONE_TARGET_USER);
 
-        // Make sure the feature is turned off.
-        Connection cn = createDefaultConnection();
-        OptionalFeatureHelper.setOptionalFeature(cn, "disableGuestAccount", false);
-        DbLoginUtils.resetDbLoginConfig(cn);
+        DbLoginUtils.resetDbLoginConfig(createDefaultConnection());
     }
 
     @Test
@@ -317,27 +313,32 @@ public class SecurityTest extends BaseWebDriverTest
         // Guests hold Reader on the project, so the API is reachable as guest until the account is disabled
         new ApiPermissionsHelper(this).setSiteGroupPermissions("Guests", READER_ROLE);
         String apiUrl = buildURL("query", getProjectName(), "getSchemas");
-        checker().verifyEquals("Basic auth as 'guest' should succeed while guest account is enabled",
+        checker().verifyEquals("Basic auth as 'guest' should succeed while guest access is allowed",
                 HttpStatus.SC_OK, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
 
-        OptionalFeatureHelper.setOptionalFeature(createDefaultConnection(), "disableGuestAccount", true);
+        setGuestAccessAllowed(false);
+        try
+        {
+            checker().verifyEquals("Anonymous API request should be rejected when guest account is disabled",
+                    HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "GET", null, null, null).getResponseCode());
+            // Basic auth with the reserved "guest" username must not resurrect the guest account
+            checker().verifyEquals("Basic auth as 'guest' should be rejected when guest account is disabled",
+                    HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
 
-        checker().verifyEquals("Anonymous API request should be rejected when guest account is disabled",
-                HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "GET", null, null, null).getResponseCode());
-        // Basic auth with the reserved "guest" username must not resurrect the guest account
-        checker().verifyEquals("Basic auth as 'guest' should be rejected when guest account is disabled",
-                HttpStatus.SC_UNAUTHORIZED, getHttpResponse(apiUrl, "guest", "guest").getResponseCode());
+            goToHome();
+            signOut();
 
-        goToHome();
-        signOut();
+            // Validate that the user is shown a login screen.
+            checker().withScreenshot("disableGuestAccountTest")
+                    .verifyTrue("Should be on login page when guest account is disabled",
+                            isElementPresent(Locator.tagWithName("form", "login")));
 
-        // Validate that the user is shown a login screen.
-        checker().withScreenshot("disableGuestAccountTest")
-                .verifyTrue("Should be on login page when guest account is disabled",
-                        isElementPresent(Locator.tagWithName("form", "login")));
-
-        signIn();
-        OptionalFeatureHelper.setOptionalFeature(createDefaultConnection(), "disableGuestAccount", false);
+            signIn();
+        }
+        finally
+        {
+            setGuestAccessAllowed(true);
+        }
     }
 
     @LogMethod

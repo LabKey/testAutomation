@@ -76,6 +76,7 @@ public class BaseTermsOfUseTest extends BaseWebDriverTest
 
     protected void doSetup()
     {
+        allowGuestsToRead("home");
         _userHelper.createUser(USER);
 
         createPublicProject(PUBLIC_NO_TERMS_PROJECT_NAME);
