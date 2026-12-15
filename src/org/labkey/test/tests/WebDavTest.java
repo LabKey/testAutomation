@@ -42,6 +42,8 @@ import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.TestUser;
+import org.labkey.test.util.core.webdav.WebDavUploadHelper;
+import org.labkey.test.util.core.webdav.WebDavUrlFactory;
 import org.labkey.test.util.core.webdav.WebDavUtils;
 
 import java.io.IOException;
@@ -170,44 +172,45 @@ public class WebDavTest extends BaseWebDriverTest
     public void testScriptCheck() throws Exception
     {
         Sardine editor = SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword());
+        WebDavUploadHelper dav = new WebDavUploadHelper(WebDavUrlFactory.webDavUrlFactory(getProjectName()), editor);
 
         log("Verify HTML and SVG containing script can't be uploaded");
-        assertForbidden(editor, "script.svg", () -> editor.put(baseWebDavUrl + "script.svg", SCRIPT_SVG.getBytes(StandardCharsets.UTF_8)));
-        assertForbidden(editor, "script.html", () -> editor.put(baseWebDavUrl + "script.html", SCRIPT_HTML.getBytes(StandardCharsets.UTF_8)));
+        assertForbidden(dav, "script.svg", () -> dav.putText("script.svg", SCRIPT_SVG));
+        assertForbidden(dav, "script.html", () -> dav.putText("script.html", SCRIPT_HTML));
 
         log("Verify HTML and SVG without script can be uploaded");
-        editor.put(baseWebDavUrl + "clean.svg", CLEAN_SVG.getBytes(StandardCharsets.UTF_8));
-        editor.put(baseWebDavUrl + "clean.html", CLEAN_HTML.getBytes(StandardCharsets.UTF_8));
+        dav.putText("clean.svg", CLEAN_SVG);
+        dav.putText("clean.html", CLEAN_HTML);
 
         log("Verify move and copy can't turn a file into HTML or SVG");
-        editor.put(baseWebDavUrl + "script.txt", SCRIPT_SVG.getBytes(StandardCharsets.UTF_8));
-        assertForbidden(editor, "moved.svg", () -> editor.move(baseWebDavUrl + "script.txt", baseWebDavUrl + "moved.svg"));
-        assertForbidden(editor, "copied.svg", () -> editor.copy(baseWebDavUrl + "script.txt", baseWebDavUrl + "copied.svg"));
-        assertForbidden(editor, "copied.html", () -> editor.copy(baseWebDavUrl + "script.txt", baseWebDavUrl + "copied.html"));
-        assertTrue("Source of refused move should remain", editor.exists(baseWebDavUrl + "script.txt"));
+        dav.putText("script.txt", SCRIPT_SVG);
+        assertForbidden(dav, "moved.svg", () -> editor.move(dav.getUrl("script.txt"), dav.getUrl("moved.svg")));
+        assertForbidden(dav, "copied.svg", () -> editor.copy(dav.getUrl("script.txt"), dav.getUrl("copied.svg")));
+        assertForbidden(dav, "copied.html", () -> editor.copy(dav.getUrl("script.txt"), dav.getUrl("copied.html")));
+        assertTrue("Source of refused move should remain", dav.fileExists("script.txt"));
 
         log("Verify move and copy that keep the file type are allowed");
-        editor.copy(baseWebDavUrl + "clean.svg", baseWebDavUrl + "copied.svg");
-        editor.move(baseWebDavUrl + "clean.html", baseWebDavUrl + "moved.html");
-        assertTrue("Copied SVG should exist", editor.exists(baseWebDavUrl + "copied.svg"));
-        assertTrue("Moved HTML should exist", editor.exists(baseWebDavUrl + "moved.html"));
+        editor.copy(dav.getUrl("clean.svg"), dav.getUrl("copied.svg"));
+        editor.move(dav.getUrl("clean.html"), dav.getUrl("moved.html"));
+        assertTrue("Copied SVG should exist", dav.fileExists("copied.svg"));
+        assertTrue("Moved HTML should exist", dav.fileExists("moved.html"));
     }
 
     // GH Issue 1972
     @Test
     public void testInlineDisposition() throws Exception
     {
-        Sardine editor = SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword());
+        WebDavUploadHelper dav = new WebDavUploadHelper(WebDavUrlFactory.webDavUrlFactory(getProjectName()),
+                SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword()));
 
         log("Verify XML isn't checked for script, since it always downloads");
-        String scriptXml = "<data><x:script xmlns:x=\"http://www.w3.org/1999/xhtml\">alert(1)</x:script></data>";
-        editor.put(baseWebDavUrl + "disposition.xml", scriptXml.getBytes(StandardCharsets.UTF_8));
+        dav.putText("disposition.xml", "<data><x:script xmlns:x=\"http://www.w3.org/1999/xhtml\">alert(1)</x:script></data>");
         assertTrue("XML should download", getContentDisposition("disposition.xml").startsWith("attachment"));
         assertTrue("XML should download even when asked for inline", getContentDisposition("disposition.xml?contentDisposition=inline").startsWith("attachment"));
 
         log("Verify inline-safe types can still open in the browser");
-        editor.put(baseWebDavUrl + "disposition.svg", CLEAN_SVG.getBytes(StandardCharsets.UTF_8));
-        editor.put(baseWebDavUrl + "disposition.txt", TEXT.getBytes(StandardCharsets.UTF_8));
+        dav.putText("disposition.svg", CLEAN_SVG);
+        dav.putText("disposition.txt", TEXT);
         assertFalse("SVG shouldn't be forced to download", getContentDisposition("disposition.svg").startsWith("attachment"));
         assertEquals("Text should open inline when asked", "inline", getContentDisposition("disposition.txt?contentDisposition=inline"));
     }
@@ -224,11 +227,11 @@ public class WebDavTest extends BaseWebDriverTest
             .findFirst().orElse("");
     }
 
-    private void assertForbidden(Sardine sardine, String targetFile, ThrowingRunnable action) throws IOException
+    private void assertForbidden(WebDavUploadHelper dav, String targetFile, ThrowingRunnable action)
     {
         SardineException e = assertThrows("Expected 403 creating " + targetFile, SardineException.class, action);
         assertEquals("Wrong response creating " + targetFile, HttpStatus.SC_FORBIDDEN, e.getStatusCode());
-        assertFalse(targetFile + " should not exist", sardine.exists(baseWebDavUrl + targetFile));
+        assertFalse(targetFile + " should not exist", dav.fileExists(targetFile));
     }
 
     @Test
