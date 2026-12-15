@@ -426,9 +426,14 @@ public class AuditLogHelper
 
     public Integer getLastTransactionId(String containerPath, AuditEvent auditEventName)
     {
+        return getLastTransactionId(containerPath, _wrapper.getCurrentProject(), auditEventName);
+    }
+
+    public Integer getLastTransactionId(String containerPath, @Nullable String projectName, AuditEvent auditEventName)
+    {
         try
         {
-            List<Map<String, Object>> events = getAuditLogsFromLKS(containerPath, auditEventName, List.of("TransactionId"), Collections.emptyList(), 1, ContainerFilter.CurrentAndSubfolders).getRows();
+            List<Map<String, Object>> events = getAuditLogsFromLKS(containerPath, projectName, auditEventName, List.of("TransactionId"), Collections.emptyList(), 1, ContainerFilter.CurrentAndSubfolders).getRows();
             return events.size() == 1 ? (Integer) events.getFirst().get("TransactionId") : null;
         }
         catch (Exception e)

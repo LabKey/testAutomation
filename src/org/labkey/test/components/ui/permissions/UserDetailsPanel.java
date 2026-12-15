@@ -16,6 +16,7 @@
 package org.labkey.test.components.ui.permissions;
 
 import org.labkey.test.Locator;
+import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.components.Component;
 import org.labkey.test.components.WebDriverComponent;
 import org.openqa.selenium.WebDriver;
@@ -49,6 +50,16 @@ public class UserDetailsPanel extends WebDriverComponent<Component<?>.ElementCac
     }
 
     public String getSelectedUser()
+    {
+        // The heading reads "User Details" until the selected user's properties load
+        String loaded = WebDriverWrapper.waitFor(() -> {
+            String heading = getHeading();
+            return "User Details".equals(heading) ? null : heading;
+        }, 2000);
+        return loaded != null ? loaded : getHeading();
+    }
+
+    private String getHeading()
     {
         return Locator.byClass("panel-heading")
                 .findOptionalElement(this)
