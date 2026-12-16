@@ -17,10 +17,12 @@ package org.labkey.test.tests.devtools;
 
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.ssl.TrustAllStrategy;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
+import org.apache.hc.core5.ssl.SSLContextBuilder;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.remoteapi.CommandException;
@@ -35,11 +37,15 @@ import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.core.webdav.WebDavUtils;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
+import static org.hamcrest.CoreMatchers.not;
+import static org.hamcrest.CoreMatchers.startsWith;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
@@ -84,6 +90,34 @@ public class ErrorResponseTest extends BaseWebDriverTest
         protected SendErrorCommand()
         {
             super("test", "sendError");
+        }
+    }
+
+    // GH Issue 1991: Tomcat's error page for a request it rejects must not expose the exception
+    @Test
+    public void testRejectedRequestHidesException() throws Exception
+    {
+        String response = sendRawGet(WebTestHelper.getContextPath() + "/?a|b");
+        checker().verifyThat("Response status line", response.lines().findFirst().orElse(""), startsWith("HTTP/1.1 400"));
+        checker().verifyThat("Response text", response, not(containsString("Exception")));
+        checker().verifyThat("Response text", response, not(containsString("Invalid character")));
+    }
+
+    // HTTP clients reject or encode the characters Tomcat rejects, so write the request line directly
+    private String sendRawGet(String requestTarget) throws Exception
+    {
+        String host = WebTestHelper.getServerHost();
+        int port = WebTestHelper.getWebPort();
+        Socket socket = WebTestHelper.getTargetServer().startsWith("https")
+            ? SSLContextBuilder.create().loadTrustMaterial(TrustAllStrategy.INSTANCE).build().getSocketFactory().createSocket(host, port)
+            : new Socket(host, port);
+
+        try (socket)
+        {
+            OutputStream out = socket.getOutputStream();
+            out.write(("GET " + requestTarget + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
