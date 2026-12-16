@@ -82,11 +82,10 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
     {
         _containerHelper.createProject(getProjectName(), null);
 
-        // Editor carries ManagePicklistsPermission; the reader deliberately stops there, with no list design rights
-        OWNER.create(this).setInitialPassword()
-                .addPermission(EDITOR_ROLE, PROJECT_PATH)
-                .addPermission(ASSAY_DESIGNER_ROLE, PROJECT_PATH);
-        READER.create(this).setInitialPassword().addPermission(EDITOR_ROLE, PROJECT_PATH);
+        for (TestUser user : List.of(OWNER, READER))
+            user.create(this).setInitialPassword()
+                    .addPermission(EDITOR_ROLE, PROJECT_PATH)
+                    .addPermission(ASSAY_DESIGNER_ROLE, PROJECT_PATH);
 
         Connection admin = createDefaultConnection();
         PLAIN_LIST.create(admin, PROJECT_PATH);
@@ -165,8 +164,12 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
         verifyNotFoundForReader("list-getListProperties.api",
                 WebTestHelper.buildURL("list", PROJECT_PATH, "getListProperties", Map.of("listId", String.valueOf(_privatePicklistId))));
 
-        int ownerStatus = getStatus(OWNER, WebTestHelper.buildURL("list", PROJECT_PATH, "grid", Map.of("name", PRIVATE_PICKLIST)));
-        checker().verifyEquals("The owner lost the grid view of their own private picklist", 200, ownerStatus);
+        verifyOwnerSees("list-grid.view by name",
+                WebTestHelper.buildURL("list", PROJECT_PATH, "grid", Map.of("name", PRIVATE_PICKLIST)));
+        verifyOwnerSees("list-details.view",
+                WebTestHelper.buildURL("list", PROJECT_PATH, "details", Map.of("listId", String.valueOf(_privatePicklistId), "pk", "1")));
+        verifyOwnerSees("list-getListProperties.api",
+                WebTestHelper.buildURL("list", PROJECT_PATH, "getListProperties", Map.of("listId", String.valueOf(_privatePicklistId))));
     }
 
     // The picklistsamples filter reports membership, and its empty-vs-populated result is itself a name oracle
@@ -208,6 +211,11 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
         checker().verifyEquals(description + " must be indistinguishable from a list that doesn't exist", 404, getStatus(READER, url));
     }
 
+    private void verifyOwnerSees(String description, String url)
+    {
+        checker().verifyEquals("The owner lost " + description + " for their own private picklist", 200, getStatus(OWNER, url));
+    }
+
     private int getStatus(TestUser user, String url)
     {
         SimpleHttpResponse response = WebTestHelper.getHttpResponse(url, "GET", user.getEmail(), user.getPassword());
@@ -223,7 +231,10 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
         params.put("query.RowId~picklistsamples", picklistName);
         SimpleHttpResponse response = WebTestHelper.getHttpResponse(
                 WebTestHelper.buildURL("query", PROJECT_PATH, "selectRows", params), "GET", user.getEmail(), user.getPassword());
-        assertEquals("selectRows failed for " + picklistName + ": " + response.getResponseBody(), 200, response.getResponseCode());
+        checker().verifyEquals("selectRows failed for " + picklistName + ": " + response.getResponseBody(),
+                200, response.getResponseCode());
+        if (200 != response.getResponseCode())
+            return -1;
         return new JSONObject(response.getResponseBody()).getInt("rowCount");
     }
 
