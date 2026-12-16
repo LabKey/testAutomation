@@ -167,8 +167,19 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
      */
     public void clickMarkAll()
     {
-        expand();
-        elementCache().markAll().click();
+        // The menu re-renders as new notifications arrive.
+        WebDriverWrapper.waitFor(() -> {
+            try
+            {
+                expand();
+                elementCache().markAll().click();
+                return true;
+            }
+            catch (StaleElementReferenceException e)
+            {
+                return false;
+            }
+        }, "Unable to click 'Mark all as read'.", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
     }
 
     public ImportsPage clickViewAll()
