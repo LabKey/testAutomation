@@ -26,6 +26,7 @@ import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestFileUtils;
 import org.labkey.test.WebTestHelper;
+import org.labkey.test.pages.assistant.AssistantStatusPage;
 import org.labkey.test.tests.assistantaudit.AuditMatrix.AuditCase;
 import org.labkey.test.tests.assistantaudit.AuditMatrix.AuditResult;
 import org.labkey.test.util.ArtifactCollector;
@@ -50,7 +51,7 @@ import static org.junit.Assert.assertTrue;
 /**
  * Sends each prompt of an audit matrix's tests sheets to an assistant and writes the responses to a copy of the matrix
  * for review. Subclasses set up the project and open their assistant. The server's model configuration is set by hand
- * before a run; the webtest.assistant.* properties only label the results.
+ * before a run; results record the model the server reports.
  */
 @BaseWebDriverTest.ClassTimeout(minutes = 24 * 60)
 public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
@@ -58,7 +59,6 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     // uiTests forwards only -P properties prefixed with webtest. or webdriver. to the test JVM
     private static final String MATRIX_PROP = "webtest.assistant.matrix";
     private static final String REPEATS_PROP = "webtest.assistant.repeats";
-    private static final String MODEL_PROP = "webtest.assistant.model";
     private static final String RUN_ID_PROP = "webtest.assistant.runId";
     private static final String RESPONSE_TIMEOUT_PROP = "webtest.assistant.responseTimeout";
     // TeamCity's env.BUILD_URL
@@ -71,8 +71,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final Set<String> ADMINISTRATOR_LABELS = Set.of("", "administrator", "admin");
 
     private static final Map<String, TestUser> _users = new LinkedHashMap<>();
-    private static boolean _productSaved;
-    private static @Nullable ProductKey _originalProduct;
+    private static String _model;
 
     @BeforeClass
     public static void setupAudit() throws IOException, CommandException
@@ -84,15 +83,10 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private void doAuditSetup() throws IOException, CommandException
     {
         _users.clear();
-        _productSaved = false;
-        _originalProduct = null;
 
         AssistantUtils.enableAssistant(createDefaultConnection());
-        if (!getTierProducts().isEmpty())
-        {
-            _originalProduct = getProductConfiguration();
-            _productSaved = true;
-        }
+        _model = AssistantStatusPage.beginAt(this).getLlmModel();
+        setProductConfigurationViaApi(null);
 
         doSetup();
 
@@ -159,22 +153,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         if (afterTest)
         {
-            if (_productSaved)
-                restoreProduct();
             AssistantUtils.resetAssistant(createDefaultConnection());
-        }
-    }
-
-    private void restoreProduct()
-    {
-        try
-        {
-            if (getProductConfiguration() != _originalProduct)
-                setProductConfigurationViaApi(_originalProduct);
-        }
-        catch (IOException | CommandException e)
-        {
-            log("Failed to restore product configuration " + _originalProduct + ": " + e.getMessage());
         }
     }
 
@@ -195,7 +174,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         AuditMatrix matrix = new AuditMatrix(input, output);
         List<AuditCase> cases = matrix.getCases(getTestSheets());
-        log("Running %d case(s) x %d repeat(s) from %s".formatted(cases.size(), repeats, input));
+        log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, input, _model));
 
         int errors = 0;
         try
@@ -237,7 +216,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         String error = null;
 
         boolean allTiers = auditCase.tier().isBlank() || containsIgnoreCase(getAllTiersLabels(), auditCase.tier());
-        ProductKey product = allTiers ? _originalProduct : getIgnoreCase(getTierProducts(), auditCase.tier());
+        ProductKey product = allTiers ? null : getIgnoreCase(getTierProducts(), auditCase.tier());
         boolean admin = ADMINISTRATOR_LABELS.contains(auditCase.role().trim().toLowerCase());
         TestUser user = admin ? null : _users.get(auditCase.role().trim().toLowerCase());
         String startPage = normalizeStartPage(auditCase);
@@ -254,8 +233,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             boolean impersonating = false;
             try
             {
-                if (_productSaved && product != getProductConfiguration())
-                    setProductConfigurationViaApi(product);
+                setProductConfigurationViaApi(product);
                 clearSavedConversation();
                 if (user != null)
                 {
@@ -288,14 +266,14 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             }
         }
 
-        return new AuditResult(runId, System.getenv(BUILD_URL_ENV), LocalDateTime.now(), System.getProperty(MODEL_PROP),
+        return new AuditResult(runId, System.getenv(BUILD_URL_ENV), LocalDateTime.now(), _model,
                 auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? ADMINISTRATOR : auditCase.role(),
                 startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
                 new ArrayList<>(links), elapsedSeconds, error, extras);
     }
 
     /**
-     * @return the tier the case ran under, e.g. "LIMS Enterprise" for an "All App tiers" case on a LIMS Enterprise server
+     * @return the tier the case ran under, or the matrix's tier for a case run on the server's default product
      */
     private String getTierLabel(AuditCase auditCase, @Nullable ProductKey product)
     {
