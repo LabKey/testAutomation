@@ -15,12 +15,13 @@
  */
 package org.labkey.test.tests.list;
 
-import org.json.JSONObject;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.remoteapi.CommandException;
 import org.labkey.remoteapi.Connection;
+import org.labkey.remoteapi.SimpleGetCommand;
+import org.labkey.remoteapi.domain.GetDomainDetailsCommand;
 import org.labkey.remoteapi.query.Filter;
 import org.labkey.remoteapi.query.InsertRowsCommand;
 import org.labkey.remoteapi.query.SelectRowsCommand;
@@ -39,7 +40,6 @@ import org.labkey.test.util.TestUser;
 import org.labkey.test.util.exp.SampleTypeAPIHelper;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -59,6 +59,7 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
     private static final TestUser OWNER = new TestUser("owner@listvisibilityauthorization.test");
     private static final TestUser READER = new TestUser("reader@listvisibilityauthorization.test");
 
+    private static final String LISTS_SCHEMA = "lists";
     private static final String SAMPLE_TYPE = "VisibilitySamples";
     private static final int SAMPLE_COUNT = 3;
 
@@ -153,7 +154,7 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
 
     // A 403 here would confirm the picklist exists; these must be indistinguishable from a list that isn't there
     @Test
-    public void testPrivatePicklistViewsReportNotFound()
+    public void testPrivatePicklistViewsReportNotFound() throws Exception
     {
         verifyNotFoundForReader("list-grid.view by name",
                 WebTestHelper.buildURL("list", PROJECT_PATH, "grid", Map.of("name", PRIVATE_PICKLIST)));
@@ -161,20 +162,40 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
                 WebTestHelper.buildURL("list", PROJECT_PATH, "grid", Map.of("listId", String.valueOf(_privatePicklistId))));
         verifyNotFoundForReader("list-details.view",
                 WebTestHelper.buildURL("list", PROJECT_PATH, "details", Map.of("listId", String.valueOf(_privatePicklistId), "pk", "1")));
-        verifyNotFoundForReader("list-getListProperties.api",
-                WebTestHelper.buildURL("list", PROJECT_PATH, "getListProperties", Map.of("listId", String.valueOf(_privatePicklistId))));
+        checker().verifyEquals("list-getListProperties.api must be indistinguishable from a list that doesn't exist",
+                404, statusOf(READER, listPropertiesCommand()));
 
         verifyOwnerSees("list-grid.view by name",
                 WebTestHelper.buildURL("list", PROJECT_PATH, "grid", Map.of("name", PRIVATE_PICKLIST)));
         verifyOwnerSees("list-details.view",
                 WebTestHelper.buildURL("list", PROJECT_PATH, "details", Map.of("listId", String.valueOf(_privatePicklistId), "pk", "1")));
-        verifyOwnerSees("list-getListProperties.api",
-                WebTestHelper.buildURL("list", PROJECT_PATH, "getListProperties", Map.of("listId", String.valueOf(_privatePicklistId))));
+        checker().verifyEquals("The owner lost list-getListProperties.api for their own private picklist",
+                200, statusOf(OWNER, listPropertiesCommand()));
+    }
+
+    private SimpleGetCommand listPropertiesCommand()
+    {
+        SimpleGetCommand command = new SimpleGetCommand("list", "getListProperties");
+        command.setParameters(Map.of("listId", _privatePicklistId));
+        return command;
+    }
+
+    /** The response's status, or the status the server refused with */
+    private int statusOf(TestUser user, SimpleGetCommand command) throws IOException
+    {
+        try
+        {
+            return command.execute(user.getUserConnection(), PROJECT_PATH).getStatusCode();
+        }
+        catch (CommandException e)
+        {
+            return e.getStatusCode();
+        }
     }
 
     // The picklistsamples filter reports membership, and its empty-vs-populated result is itself a name oracle
     @Test
-    public void testPrivatePicklistNotUsableAsSampleFilter()
+    public void testPrivatePicklistNotUsableAsSampleFilter() throws Exception
     {
         checker().verifyEquals("A non-owner read another user's private picklist membership through the picklistsamples filter",
                 0, countSamplesMatchingPicklist(READER, PRIVATE_PICKLIST));
@@ -182,6 +203,39 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
                 1, countSamplesMatchingPicklist(READER, PUBLIC_PICKLIST));
         checker().verifyEquals("The owner lost the picklistsamples filter on their own private picklist",
                 SAMPLE_COUNT, countSamplesMatchingPicklist(OWNER, PRIVATE_PICKLIST));
+    }
+
+    // getDomainDetails resolves a bare domainId without calling PropertyService.getDomainURI, so that branch skips the
+    // ListQuerySchema gate that the same command's schemaName/queryName branch goes through.
+    @Test
+    public void testPrivatePicklistNotReadableThroughDomainDetails() throws Exception
+    {
+        // The owner's own gated call is a legitimate source for the id, so obtaining it is not itself the exploit
+        Long domainId = new GetDomainDetailsCommand(LISTS_SCHEMA, PRIVATE_PICKLIST)
+                .execute(OWNER.getUserConnection(), PROJECT_PATH).getDomain().getDomainId();
+
+        checker().verifyEquals("A non-owner read another user's private picklist through getDomainDetails by domainId",
+                "not found", domainDetailsOutcome(READER, new GetDomainDetailsCommand(domainId)));
+        checker().verifyEquals("The same command's schemaName/queryName branch should already refuse a non-owner",
+                "not found", domainDetailsOutcome(READER, new GetDomainDetailsCommand(LISTS_SCHEMA, PRIVATE_PICKLIST)));
+
+        checker().verifyEquals("The owner lost getDomainDetails for their own private picklist by domainId",
+                PRIVATE_PICKLIST, domainDetailsOutcome(OWNER, new GetDomainDetailsCommand(domainId)));
+        checker().verifyEquals("The owner lost getDomainDetails for their own private picklist by name",
+                PRIVATE_PICKLIST, domainDetailsOutcome(OWNER, new GetDomainDetailsCommand(LISTS_SCHEMA, PRIVATE_PICKLIST)));
+    }
+
+    /** "not found", or the domain name the server handed back, so a failure message names what leaked */
+    private String domainDetailsOutcome(TestUser user, GetDomainDetailsCommand command) throws IOException
+    {
+        try
+        {
+            return command.execute(user.getUserConnection(), PROJECT_PATH).getDomain().getName();
+        }
+        catch (CommandException e)
+        {
+            return 404 == e.getStatusCode() ? "not found" : "status " + e.getStatusCode();
+        }
     }
 
     /** "not found", or "<n> rows", so a failure message says what came back instead of just false */
@@ -223,19 +277,25 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
     }
 
     /** Filter.Operator has no picklistsamples member, so the selectRows URL is built by hand */
-    private int countSamplesMatchingPicklist(TestUser user, String picklistName)
+    private int countSamplesMatchingPicklist(TestUser user, String picklistName) throws IOException
     {
-        Map<String, String> params = new HashMap<>();
-        params.put("schemaName", "samples");
-        params.put("query.queryName", SAMPLE_TYPE);
-        params.put("query.RowId~picklistsamples", picklistName);
-        SimpleHttpResponse response = WebTestHelper.getHttpResponse(
-                WebTestHelper.buildURL("query", PROJECT_PATH, "selectRows", params), "GET", user.getEmail(), user.getPassword());
-        checker().verifyEquals("selectRows failed for " + picklistName + ": " + response.getResponseBody(),
-                200, response.getResponseCode());
-        if (200 != response.getResponseCode())
+        SimpleGetCommand selectRows = new SimpleGetCommand("query", "selectRows");
+        selectRows.setParameters(Map.of(
+                "schemaName", SampleTypeAPIHelper.SAMPLES_SCHEMA_NAME,
+                "query.queryName", SAMPLE_TYPE,
+                "query.RowId~picklistsamples", picklistName));
+
+        try
+        {
+            Number rowCount = selectRows.execute(user.getUserConnection(), PROJECT_PATH).getProperty("rowCount");
+            return rowCount.intValue();
+        }
+        catch (CommandException e)
+        {
+            // Recorded rather than thrown, so one bad response doesn't skip the remaining verifications in the caller
+            checker().error("selectRows failed for " + picklistName + ": " + e.getStatusCode() + " " + e.getMessage());
             return -1;
-        return new JSONObject(response.getResponseBody()).getInt("rowCount");
+        }
     }
 
     private static int getListId(Connection connection, String listName) throws IOException, CommandException
