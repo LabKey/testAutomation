@@ -29,6 +29,8 @@ public class AssistantUtils
     public static final String CONVERSATION_ID_KEY = "ASSISTANT_CONVERSATION_ID";
     /** localStorage key holding the assistant panel's position */
     public static final String CHAT_POSITION_KEY = "ASSISTANT_CHAT_POSITION";
+    /** sessionStorage key holding whether the assistant panel is minimized */
+    public static final String CHAT_MINIMIZED_KEY = "ASSISTANT_CHAT_MINIMIZED";
 
     private AssistantUtils()
     {
@@ -58,7 +60,7 @@ public class AssistantUtils
      */
     public static void clearSavedConversation(WebDriverWrapper wrapper)
     {
-        wrapper.executeScript("sessionStorage.removeItem(arguments[0]); localStorage.removeItem(arguments[1]);",
-                CONVERSATION_ID_KEY, CHAT_POSITION_KEY);
+        wrapper.executeScript("sessionStorage.removeItem(arguments[0]); sessionStorage.removeItem(arguments[1]); localStorage.removeItem(arguments[2]);",
+                CONVERSATION_ID_KEY, CHAT_MINIMIZED_KEY, CHAT_POSITION_KEY);
     }
 }
