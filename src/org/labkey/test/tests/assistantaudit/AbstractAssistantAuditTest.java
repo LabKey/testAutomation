@@ -234,7 +234,6 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             try
             {
                 setProductConfigurationViaApi(product);
-                clearSavedConversation();
                 if (user != null)
                 {
                     user.impersonate();
@@ -258,6 +257,15 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 error = e.getMessage();
                 log("Case " + auditCase.testId() + " failed: " + error);
                 getArtifactCollector().dumpPageSnapshot(auditCase.testId() + "-" + repeat);
+                // The case may have stopped before ending its conversation, which the next page would then restore
+                try
+                {
+                    clearSavedConversation();
+                }
+                catch (Exception | AssertionError clearError)
+                {
+                    log("Failed to clear the conversation: " + clearError.getMessage());
+                }
             }
             finally
             {
@@ -298,7 +306,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     }
 
     /**
-     * Forgets the last case's conversation, so each case starts a new one.
+     * Forgets a conversation that a failed case left open, so the next case starts a new one.
      */
     private void clearSavedConversation()
     {
