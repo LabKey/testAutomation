@@ -167,19 +167,8 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
      */
     public void clickMarkAll()
     {
-        // The menu re-renders as new notifications arrive.
-        WebDriverWrapper.waitFor(() -> {
-            try
-            {
-                expand();
-                elementCache().markAll().click();
-                return true;
-            }
-            catch (StaleElementReferenceException e)
-            {
-                return false;
-            }
-        }, "Unable to click 'Mark all as read'.", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
+        expand();
+        elementCache().markAll().click();
     }
 
     public ImportsPage clickViewAll()
@@ -317,7 +306,8 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
         {
             return Locator.tagWithClass("h3", "navbar-menu-header")
                     .child(Locator.byClass("clickable-text"))
-                    .refindWhenNeeded(elementCache().menuContent());
+                    .refindWhenNeeded(elementCache().menuContent())
+                    .withTimeout(WebDriverWrapper.WAIT_FOR_JAVASCRIPT); // The menu re-renders as new notifications arrive.
         }
 
         public final WebElement viewAllLink()
