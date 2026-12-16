@@ -16,6 +16,7 @@
 package org.labkey.test.pages.admin;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.Assert;
 import org.labkey.test.Locator;
 import org.labkey.test.WebDriverWrapper;
@@ -85,17 +86,24 @@ public class RConfigurationPage extends FolderManagementPage
     }
 
     /** Uses the pipeline engine for transform scripts too. */
-    public RConfigurationPage setEngineOverrides(String reportEngine, String pipelineEngine)
+    public RConfigurationPage setEngineOverrides(@Nullable String reportEngine, @Nullable String pipelineEngine)
     {
         return setEngineOverrides(reportEngine, pipelineEngine, pipelineEngine);
     }
 
-    public RConfigurationPage setEngineOverrides(String reportEngine, String transformEngine, String pipelineEngine)
+    public RConfigurationPage setEngineOverrides(@Nullable String reportEngine, @Nullable String transformEngine, @Nullable String pipelineEngine)
     {
-        elementCache().overrideDefaultRadio.check();
-        elementCache().reportEngineSelect.selectByVisibleText(reportEngine);
-        elementCache().transformEngineSelect.selectByVisibleText(transformEngine);
-        elementCache().pipelineEngineSelect.selectByVisibleText(pipelineEngine);
+        if (reportEngine != null || transformEngine != null || pipelineEngine != null)
+        {
+            elementCache().overrideDefaultRadio.check();
+
+            if (reportEngine != null)
+                elementCache().reportEngineSelect.selectByVisibleText(reportEngine);
+            if (transformEngine != null)
+                elementCache().transformEngineSelect.selectByVisibleText(transformEngine);
+            if (pipelineEngine != null)
+                elementCache().pipelineEngineSelect.selectByVisibleText(pipelineEngine);
+        }
         return this;
     }
 
