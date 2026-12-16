@@ -543,7 +543,7 @@ public class DetailTableEdit extends WebDriverComponent<DetailTableEdit.ElementC
         // ensure we don't find the current component; wait for it to become stale before searching
         getWrapper().shortWait().until(ExpectedConditions.stalenessOf(componentEl));
 
-        return new DetailDataPanel.DetailDataPanelFinder(getDriver()).withTitle(title).waitFor();
+        return findDetailPanel(title);
     }
 
     public String clickSaveExpectingError()
@@ -559,7 +559,15 @@ public class DetailTableEdit extends WebDriverComponent<DetailTableEdit.ElementC
         String title = getSourceTitle();
         elementCache().cancelButton.click();
         getWrapper().shortWait().until(ExpectedConditions.stalenessOf(elementCache().cancelButton));
-        return new DetailDataPanel.DetailDataPanelFinder(getDriver()).withTitle(title).waitFor();
+        return findDetailPanel(title);
+    }
+
+    private DetailDataPanel findDetailPanel(String title)
+    {
+        DetailDataPanel.DetailDataPanelFinder finder = new DetailDataPanel.DetailDataPanelFinder(getDriver()).withTitle(title);
+        finder.waitFor();
+        // The panel can render again after it first appears, so return one that refinds itself when stale
+        return finder.refindWhenNeeded();
     }
 
     public String clickCancelExpectingError()
