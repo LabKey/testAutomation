@@ -17,6 +17,7 @@ package org.labkey.test.tests.devtools;
 
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.Assert;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.remoteapi.CommandException;
@@ -53,6 +54,12 @@ import static org.junit.Assert.assertTrue;
 @BaseWebDriverTest.ClassTimeout(minutes = 1)
 public class SecondaryAuthenticationTest extends BaseWebDriverTest
 {
+    @BeforeClass
+    public static void allowGuestsToReadHome()
+    {
+        allowGuestsToRead("home");
+    }
+
     @Override
     protected void doCleanup(boolean afterTest)
     {

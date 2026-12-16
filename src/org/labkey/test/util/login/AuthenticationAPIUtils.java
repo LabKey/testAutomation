@@ -93,6 +93,19 @@ public class AuthenticationAPIUtils
     }
      */
 
+    public static Object getGlobalSetting(String key, Connection connection)
+    {
+        try
+        {
+            Map<String, Object> globalSettings = new SimpleGetCommand("login", "initialMount").execute(connection, "/").getProperty("globalSettings");
+            return globalSettings.get(key);
+        }
+        catch (IOException | CommandException e)
+        {
+            throw new RuntimeException(e);
+        }
+    }
+
     private static List<Configuration> getAllConfigurations(Connection connection)
     {
         SimpleGetCommand initialMount = new SimpleGetCommand("login", "initialMount");

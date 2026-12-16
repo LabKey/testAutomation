@@ -362,7 +362,6 @@ public abstract class WebDriverWrapper implements WrapsDriver
                     profile.setPreference("extensions.update.enabled", false);
                     profile.setPreference("dom.max_script_run_time", 0);
                     profile.setPreference("dom.max_chrome_script_run_time", 0);
-                    //profile.setPreference("dom.reporting.enabled", true); // Enable support for CSP report-to
 
                     // Prevent crawler from hanging on '_print=1' pages
                     profile.setPreference("print.always_print_silent", true);
@@ -403,6 +402,8 @@ public abstract class WebDriverWrapper implements WrapsDriver
                     profile.setPreference("pdfjs.disabled", true); // disable Firefox's built-in PDF viewer
                     profile.setPreference("pdfjs.enabledCache.state", false);
                     profile.setPreference("widget.gtk.overlay-scrollbars.enabled", false); // Disable mini-scrollbars on Linux
+                    // Docker containers add host network interfaces; Firefox treats that as a network change and drops requests that are silent for 5 s
+                    profile.setPreference("network.notify.changed", false);
 
                     profile.setPreference("browser.ssl_override_behavior", 0);
 

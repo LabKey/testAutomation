@@ -16,6 +16,7 @@
 package org.labkey.test.tests.devtools;
 
 import org.assertj.core.api.Assertions;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
 import org.labkey.test.BaseWebDriverTest;
@@ -37,6 +38,12 @@ import static org.labkey.test.params.devtools.TestSsoProvider.THUMBNAIL_UNCOOL;
 public class AuthenticationProviderReorderTest extends BaseWebDriverTest
 {
     private static final TestSsoProvider PROVIDER = new TestSsoProvider();
+
+    @BeforeClass
+    public static void allowGuestsToReadHome()
+    {
+        allowGuestsToRead("home");
+    }
 
     @Override
     protected void doCleanup(boolean afterTest)

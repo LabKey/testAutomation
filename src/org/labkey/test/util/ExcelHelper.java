@@ -41,6 +41,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public abstract class ExcelHelper
 {
@@ -170,12 +171,18 @@ public abstract class ExcelHelper
             else if (cell.getCellType() == CellType.FORMULA && cell.getCachedFormulaResultType() == CellType.STRING)
                 return cell.getStringCellValue();
             else
+            {
                 // This seems to be the best way to get the value that's shown in Excel
                 // http://stackoverflow.com/questions/1072561/how-can-i-read-numeric-strings-in-excel-cells-as-string-not-numbers-with-apach
-                return new DataFormatter().formatCellValue(cell);
+                String formatted = new DataFormatter().formatCellValue(cell);
+                return isCellNumeric(cell) ? TRAILING_DECIMAL_POINT.matcher(formatted).replaceAll("") : formatted;
+            }
         }
         return "";
     }
+
+    // Matches the server's ExcelFactory: POI 6 renders whole numbers in formats like "0.##" as "1.", but LabKey imports read "1"
+    private static final Pattern TRAILING_DECIMAL_POINT = Pattern.compile("(?<=\\d)\\.(?!\\d)");
 
     public static boolean isCellNumeric(Cell cell)
     {
