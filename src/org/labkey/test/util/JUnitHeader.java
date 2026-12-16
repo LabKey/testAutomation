@@ -68,6 +68,12 @@ public class JUnitHeader extends JUnitTest.BaseJUnitTestWrapper
         }
     }
 
+    @Override
+    protected void resetGuestAccess()
+    {
+        // Server-side tests run between this class and JUnitFooter, which restores the original setting
+    }
+
     @AfterClass
     public static void logStart()
     {

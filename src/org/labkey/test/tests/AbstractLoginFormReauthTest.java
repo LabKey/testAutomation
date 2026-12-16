@@ -15,6 +15,7 @@
  */
 package org.labkey.test.tests;
 
+import org.junit.BeforeClass;
 import org.labkey.test.Locator;
 
 /**
@@ -26,6 +27,12 @@ public abstract class AbstractLoginFormReauthTest extends AbstractReauthTest
     protected AbstractLoginFormReauthTest(User user1, User user2)
     {
         super(user1, user2);
+    }
+
+    @BeforeClass
+    public static void allowGuestsToReadHome()
+    {
+        allowGuestsToRead("home");
     }
 
     @Override

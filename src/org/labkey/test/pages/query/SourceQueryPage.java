@@ -133,7 +133,8 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
             viewSource();
         doAndWaitForPageSignal(() -> elementCache().executeButton().click(), DataRegion.UPDATE_SIGNAL,
                 new WebDriverWait(getDriver(), timeout));
-        return DataRegionTable.DataRegion(getDriver()).waitFor();
+        WebElement preview = Locators.preview.waitForElement(getDriver(), timeout);
+        return DataRegionTable.DataRegion(getDriver()).waitFor(preview);
     }
 
     public SourceQueryPage viewMetadata()
@@ -315,6 +316,8 @@ public class SourceQueryPage extends LabKeyPage<SourceQueryPage.ElementCache>
         public static Locator.XPathLocator warningAlert = Locator.tagWithClass("div", "alert-warning");
         public static Locator.XPathLocator saveButton = Locator.button("Save");
         public static Locator.XPathLocator deleteButton = Locator.button("Delete Query");
+        public static Locator.XPathLocator preview =
+                Locator.tagWithClass("div", "query-editor__preview").childTag("div").last();
 
         public static Locator.XPathLocator tab(String eventKey)
         {

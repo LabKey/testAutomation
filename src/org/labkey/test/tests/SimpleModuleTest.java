@@ -222,6 +222,8 @@ public class SimpleModuleTest extends BaseWebDriverTest
     protected void doSetup()
     {
         assertModuleDeployed(MODULE_NAME);
+        // Signing out lands on Home; without read access, guests land on the custom login page instead
+        allowGuestsToRead("home");
         _containerHelper.createProject(getProjectName(), FOLDER_TYPE);
         assertModuleEnabledByDefault("Portal");
         assertModuleEnabledByDefault(MODULE_NAME);

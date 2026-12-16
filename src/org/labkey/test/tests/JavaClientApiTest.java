@@ -532,6 +532,21 @@ public class JavaClientApiTest extends BaseWebDriverTest
                 throw e;
             }
         }
+
+        // Can't impersonate the guest (userId 0)
+        try
+        {
+            Connection cn = createDefaultConnection();
+            new ImpersonateUserCommand(0).execute(cn, PROJECT_NAME);
+            fail("Expect CommandException");
+        }
+        catch (CommandException e)
+        {
+            if (!e.getMessage().contains("Can't impersonate the guest user"))
+            {
+                throw e;
+            }
+        }
     }
 
     @Test
