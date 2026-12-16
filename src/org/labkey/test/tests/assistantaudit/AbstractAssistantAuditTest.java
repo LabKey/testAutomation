@@ -143,6 +143,14 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
      */
     protected abstract AssistantConversation openConversation(AuditCase auditCase, String startPage) throws Exception;
 
+    /**
+     * @return true if the case's response is a reply the assistant sends without a prompt
+     */
+    protected boolean allowsBlankPrompt(AuditCase auditCase)
+    {
+        return false;
+    }
+
     @Override
     protected void doCleanup(boolean afterTest)
     {
@@ -223,7 +231,6 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         int timeoutMs = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(RESPONSE_TIMEOUT_PROP),
                 String.valueOf(DEFAULT_RESPONSE_TIMEOUT_SECONDS))) * 1000;
         String response = null;
-        String followUpResponse = null;
         Set<String> links = new LinkedHashSet<>();
         Map<String, String> extras = Map.of();
         Double elapsedSeconds = null;
@@ -234,7 +241,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         boolean admin = ADMINISTRATOR_LABELS.contains(auditCase.role().trim().toLowerCase());
         TestUser user = admin ? null : _users.get(auditCase.role().trim().toLowerCase());
         String startPage = normalizeStartPage(auditCase);
-        if (auditCase.prompt().isEmpty())
+        if (auditCase.prompt().isEmpty() && !allowsBlankPrompt(auditCase))
             error = "Matrix row has no Prompt";
         else if (!allTiers && product == null)
             error = "Unknown tier '%s'. Expected one of %s or %s".formatted(auditCase.tier(), getAllTiersLabels(), getTierProducts().keySet());
@@ -258,15 +265,12 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 AssistantConversation conversation = openConversation(auditCase, startPage);
 
                 long start = System.nanoTime();
-                conversation.send(auditCase.prompt(), timeoutMs);
+                if (auditCase.prompt().isEmpty())
+                    conversation.awaitAutomaticReply(timeoutMs);
+                else
+                    conversation.send(auditCase.prompt(), timeoutMs);
                 response = conversation.getLastResponse();
                 links.addAll(conversation.getLastResponseLinks());
-                if (!auditCase.followUp().isEmpty())
-                {
-                    conversation.send(auditCase.followUp(), timeoutMs);
-                    followUpResponse = conversation.getLastResponse();
-                    links.addAll(conversation.getLastResponseLinks());
-                }
                 elapsedSeconds = (System.nanoTime() - start) / 1e9;
                 extras = conversation.getResultExtras();
                 conversation.end();
@@ -286,7 +290,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         return new AuditResult(runId, System.getenv(BUILD_URL_ENV), LocalDateTime.now(), System.getProperty(MODEL_PROP),
                 auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? ADMINISTRATOR : auditCase.role(),
-                startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response, followUpResponse,
+                startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
                 new ArrayList<>(links), elapsedSeconds, error, extras);
     }
 

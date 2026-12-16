@@ -62,14 +62,13 @@ public class AuditMatrix
 
     public static final String COL_TEST_ID = "Test ID";
     public static final String COL_PROMPT = "Prompt";
-    public static final String COL_FOLLOW_UP = "Follow-up turn";
     public static final String COL_TIER = "Product / tier";
     public static final String COL_ROLE = "User role";
     private static final String COL_ROLE_LEGACY = "Role";
     public static final String COL_START_PAGE = "Start page";
 
     private static final List<String> RESULT_COLUMNS = List.of("Run ID", "Build", "Date", "Model", "Test ID", "Test sheet", "Repeat",
-            "Tier", "Role", "Start page", "Prompt", "Response", "Follow-up response", "Links", "Elapsed (s)", "Error");
+            "Tier", "Role", "Start page", "Prompt", "Response", "Links", "Elapsed (s)", "Error");
     private static final int MAX_TEXT_LENGTH = SpreadsheetVersion.EXCEL2007.getMaxTextLength();
 
     private final XSSFWorkbook _workbook;
@@ -157,7 +156,6 @@ public class AuditMatrix
             if (cells.get(COL_TEST_ID).isEmpty())
                 continue;
             cases.add(new AuditCase(tests.getSheetName(), cells.get(COL_TEST_ID), cells.get(COL_PROMPT),
-                    cells.getOrDefault(COL_FOLLOW_UP, ""),
                     cells.getOrDefault(COL_TIER, ""),
                     cells.getOrDefault(roleColumn, ""),
                     cells.getOrDefault(COL_START_PAGE, ""),
@@ -194,7 +192,6 @@ public class AuditMatrix
         setText(row, "Start page", result.startPage());
         setText(row, "Prompt", result.prompt());
         setText(row, "Response", result.response());
-        setText(row, "Follow-up response", result.followUpResponse());
         setText(row, "Links", String.join("\n", result.links()));
         if (result.elapsedSeconds() != null)
             row.createCell(getResultColumn("Elapsed (s)")).setCellValue(result.elapsedSeconds());
@@ -308,12 +305,21 @@ public class AuditMatrix
     /**
      * @param cells every column of the case's row, by header, for columns only one assistant reads
      */
-    public record AuditCase(String sheet, String testId, String prompt, String followUp, String tier, String role, String startPage,
+    public record AuditCase(String sheet, String testId, String prompt, String tier, String role, String startPage,
                             Map<String, String> cells)
     {
+        /**
+         * @return the cell under {@code column}, matching the header case-insensitively
+         */
         public @NotNull String get(String column)
         {
-            return cells.getOrDefault(column, "");
+            String value = cells.get(column);
+            if (value != null)
+                return value;
+            return cells.entrySet().stream()
+                    .filter(e -> e.getKey().equalsIgnoreCase(column))
+                    .map(Map.Entry::getValue)
+                    .findFirst().orElse("");
         }
     }
 
@@ -321,7 +327,7 @@ public class AuditMatrix
      * @param extras assistant-specific Results columns, added to the sheet when first used
      */
     public record AuditResult(String runId, @Nullable String buildUrl, LocalDateTime date, String model, String testId, String testSheet, int repeat,
-                              String tier, String role, String startPage, String prompt, String response, String followUpResponse,
+                              String tier, String role, String startPage, String prompt, String response,
                               List<String> links, @Nullable Double elapsedSeconds, String error, Map<String, String> extras)
     {
     }

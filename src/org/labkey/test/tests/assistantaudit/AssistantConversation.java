@@ -28,6 +28,14 @@ public interface AssistantConversation
      */
     void send(String prompt, int timeoutMs);
 
+    /**
+     * Waits for a reply the assistant sends on its own when opened, e.g. a review of an invalid expression.
+     */
+    default void awaitAutomaticReply(int timeoutMs)
+    {
+        throw new UnsupportedOperationException("This assistant only replies to a prompt");
+    }
+
     String getLastResponse();
 
     List<String> getLastResponseLinks();
