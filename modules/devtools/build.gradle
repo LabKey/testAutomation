@@ -16,3 +16,13 @@
 plugins {
     id 'org.labkey.build.module'
 }
+
+sourceSets {
+    main {
+        resources {
+            srcDirs = ['src'] // Pull in prompts
+            exclude '**/*.java'
+            exclude '**/*.jsp'
+        }
+    }
+}

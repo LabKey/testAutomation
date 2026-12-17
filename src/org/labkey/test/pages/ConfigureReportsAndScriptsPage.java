@@ -166,14 +166,14 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
     @LogMethod
     public void deleteEnginesFromList(@LoggedParam List<String> engineNames)
     {
-        String defaultName = null;
+        List<String> defaultNames = new ArrayList<>();
         for (String engineName : engineNames)
         {
             if (isEnginePresent(engineName)) {
                 WebElement engineRow = selectEngineNamed(engineName);
-                if (engineRow.getText().contains("default : true"))
+                if (Locators.isSiteDefault(engineRow))
                 {
-                    defaultName = engineName;
+                    defaultNames.add(engineName);
                 }
                 else
                 {
@@ -182,13 +182,9 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
             }
         }
 
-        // delete default engine last
-        if (defaultName != null)
-        {
-            WebElement defaultRow = selectEngineNamed(defaultName);
-            defaultRow.click();
-            deleteSelectedEngine(defaultRow);
-        }
+        // A site default can only be deleted once no other engine of its language remains
+        for (String defaultName : defaultNames)
+            deleteSelectedEngine(selectEngineNamed(defaultName));
     }
 
     public void deleteAllDockerEngines()
@@ -225,34 +221,16 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
     @LogMethod
     public void deleteAllREngines()
     {
-        WebElement engineRow = selectFirstREngine();
-        WebElement defaultR = null;
-
-        while (engineRow != null)
+        WebElement engineRow;
+        while ((engineRow = Locators.enginesGridRowForLanguage("R").findElements(getDriver()).stream()
+                .filter(row -> !Locators.isSiteDefault(row)).findFirst().orElse(null)) != null)
         {
-            if (engineRow.getText().contains("default : true"))
-            {
-                defaultR = engineRow;
-                List<WebElement> elements = Locators.enginesGridRowForLanguage("R").findElements(getDriver());
-                if (elements.size() < 2)
-                {
-                    engineRow = null;
-                }
-                else
-                {
-                    engineRow = elements.get(1);
-                }
-            }
-            else
-            {
-                deleteSelectedEngine(engineRow);
-                engineRow = selectFirstREngine();
-            }
+            deleteSelectedEngine(engineRow);
         }
 
-        // delete default engine last
-        if (defaultR != null)
-            deleteSelectedEngine(defaultR);
+        // A site default can only be deleted once no other engine of its language remains
+        while ((engineRow = selectFirstREngine()) != null)
+            deleteSelectedEngine(engineRow);
     }
 
     @LogMethod(quiet = true)
@@ -466,16 +444,24 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
 
     public enum EngineContext
     {
-        REPORT("report"),
-        TRANSFORM("transform"),
-        PIPELINE("pipeline"),
+        REPORT("report", "Reports"),
+        TRANSFORM("transform", "Transform scripts"),
+        PIPELINE("pipeline", "Pipelines"),
         ;
 
         private final String _name;
+        private final String _label;
 
-        EngineContext(String name)
+        EngineContext(String name, String label)
         {
             _name = name;
+            _label = label;
+        }
+
+        /** As shown in the engines grid's 'Site Default For' column */
+        public String getLabel()
+        {
+            return _label;
         }
 
         public Locator.XPathLocator getCheckbox()
@@ -729,8 +715,14 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
     {
         private static final int nameColumnIndex = 0;
         private static final int languageColumnIndex = 1;
+        private static final int siteDefaultColumnIndex = 5;
 
         public static Locator.XPathLocator enginesGrid = Locator.id("enginesGrid");
+
+        public static boolean isSiteDefault(WebElement engineRow)
+        {
+            return !Locator.xpath("./td[" + (siteDefaultColumnIndex + 1) + "]").findElement(engineRow).getText().isBlank();
+        }
 
         public static Locator enginesGridRowForName(String engineName)
         {
@@ -744,7 +736,7 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
 
         public static Locator defaultEnginesGridRowForLanguage(String engineLanguage)
         {
-            return enginesGridRowForLanguage(engineLanguage).withDescendant(Locator.tag("td").position(nameColumnIndex + 1).containing("default : true"));
+            return enginesGridRowForLanguage(engineLanguage).withDescendant(Locator.tag("td").position(siteDefaultColumnIndex + 1).containing(EngineContext.REPORT.getLabel()));
         }
 
         public static Locator enginesGridRowForLanguageSandboxed(String engineLanguage)
