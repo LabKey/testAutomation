@@ -87,7 +87,7 @@ public class ApiBootstrapHelper
         }
     }
 
-    @LogMethod
+    @LogMethod (quiet = true)
     private void waitForStartup()
     {
         Connection cn = new Connection(getBaseURL(), new GuestCredentialsProvider());
@@ -126,7 +126,6 @@ public class ApiBootstrapHelper
         throw new RuntimeException("Server not done starting up.", lastException);
     }
 
-    @LogMethod
     private boolean isInitialUserCreated()
     {
         Connection cn = new Connection(getBaseURL(), new GuestCredentialsProvider());
@@ -150,7 +149,7 @@ public class ApiBootstrapHelper
         }
     }
 
-    @LogMethod
+    @LogMethod (quiet = true)
     private void createInitialUser()
     {
         Connection cn = new Connection(getBaseURL(), new GuestCredentialsProvider());
@@ -166,7 +165,7 @@ public class ApiBootstrapHelper
         }
     }
 
-    @LogMethod
+    @LogMethod (quiet = true)
     private void waitForBootstrap()
     {
         Connection cn = WebTestHelper.getRemoteApiConnection(false);
