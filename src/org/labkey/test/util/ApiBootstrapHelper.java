@@ -74,8 +74,7 @@ public class ApiBootstrapHelper
     }
 
     /**
-     * Conditionally enable legacy guest user; enabled and read permission for 'home' and 'home/support'
-     * Only if 'webtest.legacyGuestUserBootstrap = true'
+     * Restore the former default of guest access to home, when webtest.legacyGuestUserBootstrap is set
      */
     public void legacyGuestUserBootstrap()
     {

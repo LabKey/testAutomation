@@ -701,5 +701,4 @@ public class ApiPermissionsHelper extends PermissionsHelper
     {
         return doesUserHaveRole(userEmail, APP_ADMIN_ROLE, "/");
     }
-
 }

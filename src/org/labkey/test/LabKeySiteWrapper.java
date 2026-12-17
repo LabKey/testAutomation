@@ -1245,17 +1245,18 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
         {
             failure = e;
         }
-        _originalAllowGuestAccess = null;
 
         if (!_guestReadGrants.isEmpty())
         {
             TestLogger.log("Removing guest read access granted for the test");
-            for (String path : _guestReadGrants)
+            for (Iterator<String> iterator = _guestReadGrants.iterator(); iterator.hasNext(); )
             {
+                String path = iterator.next();
                 try
                 {
                     ApiPermissionsHelper permissionsHelper = new ApiPermissionsHelper(path);
                     permissionsHelper.removeRoleAssignment(permissionsHelper.getGroupId(GUESTS_GROUP), PermissionsHelper.toRole(PermissionsHelper.READER_ROLE), path);
+                    iterator.remove();
                 }
                 catch (RuntimeException e)
                 {
@@ -1265,7 +1266,6 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
                         failure.addSuppressed(e);
                 }
             }
-            _guestReadGrants.clear();
         }
 
         if (failure != null)
@@ -1275,7 +1275,7 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     /** Fails if the server refuses the change; only a site admin can make it */
     protected void setGuestAccessAllowed(boolean allowed)
     {
-        AuthenticationAPIUtils.setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed, createDefaultConnection());
+        AuthenticationAPIUtils.setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed, WebTestHelper.getRemoteApiConnection(false));
     }
 
     private static Map<String, Boolean> _originalFeatureFlags = new HashMap<>();
