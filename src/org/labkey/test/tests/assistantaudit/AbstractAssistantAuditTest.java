@@ -62,13 +62,13 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final String RUN_ID_PROP = "webtest.assistant.runId";
     private static final String RESPONSE_TIMEOUT_PROP = "webtest.assistant.responseTimeout";
     // TeamCity's env.BUILD_URL
-    private static final String BUILD_URL_ENV = "BUILD_URL";
+    private static final String BUILD_URL = System.getenv("BUILD_URL");
 
     private static final String DEFAULT_MATRIX = "assistant/AssistantAuditMatrix.xlsx";
     private static final int DEFAULT_RESPONSE_TIMEOUT_SECONDS = 180;
 
-    protected static final String ADMINISTRATOR = "Administrator";
-    private static final Set<String> ADMINISTRATOR_LABELS = Set.of("", "administrator", "admin");
+    protected static final String SITE_ADMIN = "Site Admin";
+    private static final Set<String> SITE_ADMIN_LABELS = Set.of("", "site admin", "site administrator");
 
     private static final Map<String, TestUser> _users = new LinkedHashMap<>();
     private static String _model;
@@ -93,8 +93,10 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         for (AuditRole role : getAuditRoles())
         {
             TestUser user = role.getUser().create(this).setInitialPassword();
-            for (String permission : role.permissions())
-                user.addPermission(permission, getProjectName());
+            for (String projectRole : role.projectRoles())
+                user.addPermission(projectRole, getProjectName());
+            for (String siteRole : role.siteRoles())
+                user.addPermission(siteRole, "/");
             _users.put(role.label().toLowerCase(), user);
         }
     }
@@ -110,7 +112,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     protected abstract List<String> getTestSheets();
 
     /**
-     * @return the User role values other than Administrator, with the project roles each user gets
+     * @return the User role values other than Site Admin, with the roles each user gets
      */
     protected abstract List<AuditRole> getAuditRoles();
 
@@ -217,7 +219,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         boolean allTiers = auditCase.tier().isBlank() || containsIgnoreCase(getAllTiersLabels(), auditCase.tier());
         ProductKey product = allTiers ? null : getIgnoreCase(getTierProducts(), auditCase.tier());
-        boolean admin = ADMINISTRATOR_LABELS.contains(auditCase.role().trim().toLowerCase());
+        boolean admin = SITE_ADMIN_LABELS.contains(auditCase.role().trim().toLowerCase());
         TestUser user = admin ? null : _users.get(auditCase.role().trim().toLowerCase());
         String startPage = normalizeStartPage(auditCase);
         if (auditCase.prompt().isEmpty() && !allowsBlankPrompt(auditCase))
@@ -225,7 +227,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         else if (!allTiers && product == null)
             error = "Unknown tier '%s'. Expected one of %s or %s".formatted(auditCase.tier(), getAllTiersLabels(), getTierProducts().keySet());
         else if (!admin && user == null)
-            error = "Unknown role '%s'. Expected %s or one of %s".formatted(auditCase.role(), ADMINISTRATOR, getAuditRoles().stream().map(AuditRole::label).toList());
+            error = "Unknown role '%s'. Expected %s or one of %s".formatted(auditCase.role(), SITE_ADMIN, getAuditRoles().stream().map(AuditRole::label).toList());
         else if (startPage == null)
             error = "Unknown start page '" + auditCase.startPage() + "'";
         else
@@ -274,8 +276,8 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             }
         }
 
-        return new AuditResult(runId, System.getenv(BUILD_URL_ENV), LocalDateTime.now(), _model,
-                auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? ADMINISTRATOR : auditCase.role(),
+        return new AuditResult(runId, BUILD_URL, LocalDateTime.now(), _model,
+                auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? SITE_ADMIN : auditCase.role(),
                 startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
                 new ArrayList<>(links), elapsedSeconds, error, extras);
     }
@@ -337,13 +339,18 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     }
 
     /**
-     * A User role value and the project roles its user gets.
+     * A User role value and the project and site roles its user gets.
      */
-    protected record AuditRole(String label, List<String> permissions)
+    protected record AuditRole(String label, List<String> projectRoles, List<String> siteRoles)
     {
-        public AuditRole(String label, String... permissions)
+        public AuditRole(String label, String... projectRoles)
         {
-            this(label, List.of(permissions));
+            this(label, List.of(projectRoles), List.of());
+        }
+
+        public AuditRole withSiteRoles(String... siteRoles)
+        {
+            return new AuditRole(label, projectRoles, List.of(siteRoles));
         }
 
         TestUser getUser()
