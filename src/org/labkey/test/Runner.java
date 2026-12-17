@@ -60,6 +60,7 @@ import org.labkey.test.util.DevModeOnlyTest;
 import org.labkey.test.util.ExportDiagnosticsPseudoTest;
 import org.labkey.test.util.NonWindowsTest;
 import org.labkey.test.util.ProductionModeOnlyTest;
+import org.labkey.test.util.QuickBootstrapPseudoTest;
 import org.labkey.test.util.SqlserverOnlyTest;
 import org.labkey.test.util.TestLogger;
 import org.labkey.test.util.Timer;
@@ -577,9 +578,16 @@ public class Runner extends TestSuite
                 else
                     requestedSuites.add(specifiedSuite);
             }
-            TestSuite dynamicSuite = JUnitTest.dynamicSuite(requestedSuites, excludedSuites);
-            if (dynamicSuite.countTestCases() > 0)
-                flattenSuiteInto(suite, dynamicSuite);
+            if (requestedSuites.stream().noneMatch(s -> s.equalsIgnoreCase(QuickBootstrapPseudoTest.QuickBootstrap.class.getSimpleName())))
+            {
+                TestSuite dynamicSuite = JUnitTest.dynamicSuite(requestedSuites, excludedSuites);
+                if (dynamicSuite.countTestCases() > 0)
+                    flattenSuiteInto(suite, dynamicSuite);
+            }
+            else
+            {
+                LOG.info("Skipping server-side tests for quick bootstrap.");
+            }
         }
     }
 

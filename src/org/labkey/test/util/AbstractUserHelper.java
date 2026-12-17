@@ -71,7 +71,7 @@ public abstract class AbstractUserHelper
         return display.trim();
     }
 
-    @LogMethod
+    @LogMethod (quiet = true)
     public final String setInjectionDisplayName(@LoggedParam String email)
     {
         String prefix = getDefaultDisplayName(email);

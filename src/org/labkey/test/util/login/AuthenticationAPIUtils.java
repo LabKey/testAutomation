@@ -33,6 +33,11 @@ import java.util.function.Predicate;
 
 public class AuthenticationAPIUtils
 {
+    public static final String AUTO_CREATE_ACCOUNTS = "AutoCreateAccounts";
+    public static final String SELF_REGISTRATION = "SelfRegistration";
+    public static final String SELF_SERVICE_EMAIL_CHANGES = "SelfServiceEmailChanges";
+    public static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
+
     private AuthenticationAPIUtils() {} // private constructor to prevent instantiation
 
     /*
@@ -92,6 +97,22 @@ public class AuthenticationAPIUtils
       }
     }
      */
+
+    @LogMethod(quiet = true)
+    public static void setAuthenticationParameter(@LoggedParam String parameter, @LoggedParam boolean enabled, Connection connection)
+    {
+        SimplePostCommand simplePostCommand = new SimplePostCommand("login", "setAuthenticationParameter");
+        simplePostCommand.setParameters(Map.of("parameter", parameter, "enabled", enabled));
+
+        try
+        {
+            simplePostCommand.execute(connection, "/");
+        }
+        catch (IOException | CommandException e)
+        {
+            throw new RuntimeException("Failed to set authentication parameter (%s = %s): %s".formatted(parameter, enabled, e.getMessage()), e);
+        }
+    }
 
     public static Object getGlobalSetting(String key, Connection connection)
     {

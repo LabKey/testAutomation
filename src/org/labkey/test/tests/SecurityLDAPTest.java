@@ -20,11 +20,10 @@ import org.junit.experimental.categories.Category;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.categories.InDevelopment;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 
 import java.util.Collections;
 import java.util.List;
-
-import static org.junit.Assert.assertEquals;
 
 @Category({InDevelopment.class})
 public class SecurityLDAPTest extends BaseWebDriverTest
@@ -59,14 +58,7 @@ public class SecurityLDAPTest extends BaseWebDriverTest
     {
         // prep: ensure that user does not currently exist in labkey and ldap user auto-create is enabled
         deleteUsersIfPresent(LDAP_USER);
-        try
-        {
-            int getResponse = setAuthenticationParameter("AutoCreateAccounts", true);
-            assertEquals("failed to set authentication param to enable ldap user auto-create via http get", 200, getResponse);
-        }
-        catch (Exception e){
-            throw new RuntimeException("failed to enable ldap user auto-create", e);
-        }
+        AuthenticationAPIUtils.setAuthenticationParameter(AuthenticationAPIUtils.AUTO_CREATE_ACCOUNTS, true, createDefaultConnection());
         signOut();
 
         // test: attempt login via ldap and confirm new user landing page
@@ -89,14 +81,7 @@ public class SecurityLDAPTest extends BaseWebDriverTest
     {
         // prep: ensure that user does not currently exist in labkey and  auto-create is disabled
         deleteUsersIfPresent(LDAP_USER);
-        try
-        {
-            int getResponse = setAuthenticationParameter("AutoCreateAccounts", false);
-            assertEquals("failed to set authentication param to disable ldap user auto-create via http get", 200, getResponse);
-        }
-        catch (Exception e){
-            throw new RuntimeException("failed to disable ldap user auto-create", e);
-        }
+        AuthenticationAPIUtils.setAuthenticationParameter(AuthenticationAPIUtils.AUTO_CREATE_ACCOUNTS, false, createDefaultConnection());
         signOut();
 
         // test: attempt login via LDAP and confirm message displayed on login screen
