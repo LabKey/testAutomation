@@ -43,6 +43,7 @@ import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.UIPermissionsHelper;
 import org.labkey.test.util.UIUserHelper;
 import org.labkey.test.util.core.login.DbLoginUtils;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -576,8 +577,7 @@ public class SecurityTest extends BaseWebDriverTest
         String selfRegUserEmail = "selfreg@test.labkey.local";
         _userHelper.deleteUsers(false, selfRegUserEmail);
 
-        int getResponse = setAuthenticationParameter("SelfRegistration", true);
-        assertEquals("failed to set authentication param to enable self register via http get", 200, getResponse);
+        AuthenticationAPIUtils.setAuthenticationParameter(AuthenticationAPIUtils.SELF_REGISTRATION, true, createDefaultConnection());
         signOut();
 
         // test: attempt login, check if register button appears, click register
@@ -605,8 +605,7 @@ public class SecurityTest extends BaseWebDriverTest
     public void loginSelfRegistrationDisabledTest()
     {
         // prep: ensure self register is disabled
-        int getResponse = setAuthenticationParameter("SelfRegistration", false);
-        assertEquals("failed to set authentication param to disable self register via http get", 200, getResponse);
+        AuthenticationAPIUtils.setAuthenticationParameter(AuthenticationAPIUtils.SELF_REGISTRATION, false, createDefaultConnection());
         signOut();
 
         // test: attempt login and confirm self register link is not on login screen

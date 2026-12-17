@@ -39,6 +39,7 @@ import org.labkey.test.util.EscapeUtil;
 import org.labkey.test.util.IssuesHelper;
 import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.UIUserHelper;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -199,8 +200,7 @@ public class UserTest extends BaseWebDriverTest
         enableEmailRecorder();
 
         log("Turn on support for self service email.");
-        int getResponse = setAuthenticationParameter("SelfServiceEmailChanges", true);
-        assertEquals("Failed to set authentication param to enable self service email via http get", 200, getResponse);
+        AuthenticationAPIUtils.setAuthenticationParameter(AuthenticationAPIUtils.SELF_SERVICE_EMAIL_CHANGES, true, createDefaultConnection());
 
         log("Create a new user.");
         int selfServiceId = _userHelper.createUser(SELF_SERVICE_EMAIL_USER, true, true).getUserId();
