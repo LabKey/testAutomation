@@ -122,7 +122,7 @@ public class JUnitTest extends TestSuite
 
         if (skipInitialUserChecks)
         {
-            new ApiBootstrapHelper().signIn();
+            new ApiBootstrapHelper().ensureBootstrapped();
             return;
         }
 

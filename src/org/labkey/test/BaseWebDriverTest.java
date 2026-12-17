@@ -512,14 +512,6 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
                 if (description.getTestClass().equals(getCurrentTestClass()))
                 {
                     doTearDown();
-                    try
-                    {
-                        getCurrentTest().resetGuestAccess();
-                    }
-                    catch (RuntimeException e)
-                    {
-                        TestLogger.error("Failed to restore the original guest access setting after test", e);
-                    }
                     if (!isTestCleanupSkipped())
                     {
                         try (TestScrubber scrubber = new TestScrubber(TestProperties.isTestRunningOnTeamCity() ? BrowserType.FIREFOX : getCurrentTest().getBrowserType(), getDownloadDir()))

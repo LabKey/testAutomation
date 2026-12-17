@@ -26,8 +26,10 @@ import org.labkey.remoteapi.PostCommand;
 import org.labkey.remoteapi.SimpleGetCommand;
 import org.labkey.remoteapi.SimplePostCommand;
 import org.labkey.test.LabKeySiteWrapper;
+import org.labkey.test.TestProperties;
 import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.WebTestHelper;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.labkey.test.util.search.SearchAdminAPIHelper;
 
 import java.io.IOException;
@@ -38,6 +40,9 @@ import java.util.List;
 
 import static org.labkey.test.WebTestHelper.getBaseURL;
 import static org.labkey.test.WebTestHelper.getRemoteApiConnection;
+import static org.labkey.test.util.PermissionsHelper.MemberType.siteGroup;
+import static org.labkey.test.util.PermissionsHelper.READER_ROLE;
+import static org.labkey.test.util.login.AuthenticationAPIUtils.ALLOW_GUEST_ACCESS;
 
 /**
  * Bootstrap a server without the initial user validation done by {@link LabKeySiteWrapper#signIn()}
@@ -46,7 +51,7 @@ public class ApiBootstrapHelper
 {
     public ApiBootstrapHelper() { }
 
-    public void signIn()
+    public void ensureBootstrapped()
     {
         waitForStartup();
         if (!isInitialUserCreated())
@@ -58,11 +63,27 @@ public class ApiBootstrapHelper
                     Waiting for search service to boot up
                     Issue 50601: PDF indexing is slow on first file after server startup on Windows
             */
-            SearchAdminAPIHelper.waitForSearchServiceBootstrap(getRemoteApiConnection());
+            SearchAdminAPIHelper.waitForSearchServiceBootstrap(createDefaultConnection());
+            legacyGuestUserBootstrap();
         }
         else
         {
             TestLogger.log("Initial user is already created. Nothing to do.");
+        }
+    }
+
+    /**
+     * Conditionally enable legacy guest user; enabled and read permission for 'home' and 'home/support'
+     * Only if 'webtest.legacyGuestUserBootstrap = true'
+     */
+    public void legacyGuestUserBootstrap()
+    {
+        if (TestProperties.getBooleanProperty("webtest.legacyGuestUserBootstrap", false))
+        {
+            AuthenticationAPIUtils.setAuthenticationParameter(ALLOW_GUEST_ACCESS, true, createDefaultConnection());
+            ApiPermissionsHelper apiPermissionsHelper = new ApiPermissionsHelper("/");
+            apiPermissionsHelper.addMemberToRole("Guests", READER_ROLE, siteGroup, "home");
+            apiPermissionsHelper.addMemberToRole("Guests", READER_ROLE, siteGroup, "home/support");
         }
     }
 
@@ -175,7 +196,7 @@ public class ApiBootstrapHelper
 
     public Connection createDefaultConnection()
     {
-        return new Connection(getBaseURL(), PasswordUtil.getUsername(), PasswordUtil.getPassword());
+        return getRemoteApiConnection(false);
     }
 }
 

@@ -181,6 +181,14 @@ public class TestScrubber extends ExtraSiteWrapper
             TestLogger.error("Failed to enable CSP enforcement after test", e);
         }
 
+        try
+        {
+            resetGuestAccess();
+        }
+        catch (RuntimeException e)
+        {
+            TestLogger.error("Failed to restore the original guest access setting after test", e);
+        }
     }
 
     @LogMethod(quiet = true)

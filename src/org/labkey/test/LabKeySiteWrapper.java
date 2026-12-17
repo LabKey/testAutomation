@@ -54,6 +54,7 @@ import org.labkey.test.pages.core.admin.ShowAdminPage;
 import org.labkey.test.pages.core.login.SignInPage;
 import org.labkey.test.pages.user.UserDetailsPage;
 import org.labkey.test.util.APIUserHelper;
+import org.labkey.test.util.ApiBootstrapHelper;
 import org.labkey.test.util.ApiPermissionsHelper;
 import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.LabKeyExpectedConditions;
@@ -68,10 +69,10 @@ import org.labkey.test.util.PortalHelper;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
 import org.labkey.test.util.TestLogger;
-import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.labkey.test.util.TextSearcher;
 import org.labkey.test.util.Timer;
 import org.labkey.test.util.core.login.DbLoginUtils;
+import org.labkey.test.util.login.AuthenticationAPIUtils;
 import org.labkey.test.util.search.SearchAdminAPIHelper;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.StaleElementReferenceException;
@@ -805,6 +806,7 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
                     Issue 50601: PDF indexing is slow on first file after server startup on Windows
                 */
                 SearchAdminAPIHelper.waitForSearchServiceBootstrap(getRemoteApiConnection());
+                new ApiBootstrapHelper().legacyGuestUserBootstrap();
             }
             else // Just upgrading
             {
@@ -1273,9 +1275,7 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     /** Fails if the server refuses the change; only a site admin can make it */
     protected void setGuestAccessAllowed(boolean allowed)
     {
-        int status = setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed);
-        if (status != HttpStatus.SC_OK)
-            throw new IllegalStateException("Failed to " + (allowed ? "allow" : "disallow") + " guest access: HTTP " + status);
+        AuthenticationAPIUtils.setAuthenticationParameter(ALLOW_GUEST_ACCESS, allowed, createDefaultConnection());
     }
 
     private static Map<String, Boolean> _originalFeatureFlags = new HashMap<>();
@@ -1412,12 +1412,6 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
         {
             throw new RuntimeException(failureMessage, e);
         }
-    }
-
-    @LogMethod(quiet = true)
-    public int setAuthenticationParameter(String parameter, boolean enabled)
-    {
-        return getHttpResponse(buildURL("login", "setAuthenticationParameter", Map.of("parameter", parameter, "enabled", String.valueOf(enabled))), "POST").getResponseCode();
     }
 
     public ProjectMenu projectMenu()

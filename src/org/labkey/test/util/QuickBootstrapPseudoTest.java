@@ -23,12 +23,16 @@ import org.labkey.test.LabKeySiteWrapper;
  * Bootstrap a server without the initial user validation done by {@link LabKeySiteWrapper#signIn()}
  * Not actually a test. Just piggy-backing on the test harness to make it easier to run.
  */
-@Category({})
+@Category({QuickBootstrapPseudoTest.QuickBootstrap.class})
+@Order(Double.MIN_VALUE) // Bootstrap first
 public class QuickBootstrapPseudoTest
 {
     @Test
     public void bootstrap()
     {
-        new ApiBootstrapHelper().signIn();
+        new ApiBootstrapHelper().ensureBootstrapped();
     }
+
+    public static class QuickBootstrap extends org.labkey.test.categories.Test {}
+
 }
