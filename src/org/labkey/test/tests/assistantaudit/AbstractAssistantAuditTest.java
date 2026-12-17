@@ -130,6 +130,14 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     }
 
     /**
+     * @return Product / tier values whose cases this test leaves out
+     */
+    protected Set<String> getSkippedTiers()
+    {
+        return Set.of();
+    }
+
+    /**
      * @return the canonical form of the case's Start page, its default when blank, or null if this test doesn't support it
      */
     protected abstract @Nullable String normalizeStartPage(AuditCase auditCase);
@@ -175,7 +183,8 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         File output = FileUtil.appendName(ArtifactCollector.ensureDumpDir(getClass().getSimpleName()), "AssistantAudit-" + runId + ".xlsx");
 
         AuditMatrix matrix = new AuditMatrix(input, output);
-        List<AuditCase> cases = matrix.getCases(getTestSheets());
+        List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
+                .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier())).toList();
         log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, input, _model));
 
         int errors = 0;
