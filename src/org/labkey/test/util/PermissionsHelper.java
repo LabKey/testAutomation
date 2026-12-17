@@ -53,6 +53,7 @@ public abstract class PermissionsHelper
 
     // TODO: Should "See Audit Log" roles be added here?
     public static final Set<String> AUDIT_LOG_VIEWER_ROLES = Set.of(SITE_ADMIN_ROLE, APP_ADMIN_ROLE, PROJECT_ADMIN_ROLE, FOLDER_ADMIN_ROLE);
+    public static final String GUESTS_GROUP = "Guests";
 
     public static boolean canSeeAuditLogs(String roleName)
     {

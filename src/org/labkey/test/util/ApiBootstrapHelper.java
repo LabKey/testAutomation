@@ -40,6 +40,7 @@ import java.util.List;
 
 import static org.labkey.test.WebTestHelper.getBaseURL;
 import static org.labkey.test.WebTestHelper.getRemoteApiConnection;
+import static org.labkey.test.util.PermissionsHelper.GUESTS_GROUP;
 import static org.labkey.test.util.PermissionsHelper.MemberType.siteGroup;
 import static org.labkey.test.util.PermissionsHelper.READER_ROLE;
 import static org.labkey.test.util.login.AuthenticationAPIUtils.ALLOW_GUEST_ACCESS;
@@ -82,8 +83,8 @@ public class ApiBootstrapHelper
         {
             AuthenticationAPIUtils.setAuthenticationParameter(ALLOW_GUEST_ACCESS, true, createDefaultConnection());
             ApiPermissionsHelper apiPermissionsHelper = new ApiPermissionsHelper("/");
-            apiPermissionsHelper.addMemberToRole("Guests", READER_ROLE, siteGroup, "home");
-            apiPermissionsHelper.addMemberToRole("Guests", READER_ROLE, siteGroup, "home/support");
+            apiPermissionsHelper.addMemberToRole(GUESTS_GROUP, READER_ROLE, siteGroup, "home");
+            apiPermissionsHelper.addMemberToRole(GUESTS_GROUP, READER_ROLE, siteGroup, "home/support");
         }
     }
 

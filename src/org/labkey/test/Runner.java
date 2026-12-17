@@ -578,12 +578,15 @@ public class Runner extends TestSuite
                 else
                     requestedSuites.add(specifiedSuite);
             }
-            // Don't run server-side tests with quick bootstrap
             if (requestedSuites.stream().noneMatch(s -> s.equalsIgnoreCase(QuickBootstrapPseudoTest.QuickBootstrap.class.getSimpleName())))
             {
                 TestSuite dynamicSuite = JUnitTest.dynamicSuite(requestedSuites, excludedSuites);
                 if (dynamicSuite.countTestCases() > 0)
                     flattenSuiteInto(suite, dynamicSuite);
+            }
+            else
+            {
+                LOG.info("Skipping server-side tests for quick bootstrap.");
             }
         }
     }

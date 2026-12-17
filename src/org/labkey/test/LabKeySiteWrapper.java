@@ -105,6 +105,8 @@ import static org.labkey.test.WebTestHelper.getHttpClientBuilder;
 import static org.labkey.test.WebTestHelper.getHttpResponse;
 import static org.labkey.test.WebTestHelper.getRemoteApiConnection;
 import static org.labkey.test.WebTestHelper.logToServer;
+import static org.labkey.test.util.PermissionsHelper.GUESTS_GROUP;
+import static org.labkey.test.util.login.AuthenticationAPIUtils.ALLOW_GUEST_ACCESS;
 
 /**
  * TODO: Move non-JUnit related methods from BWDT.
@@ -1185,8 +1187,6 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
         clickUserMenuItem("External Tool Access");
     }
 
-    private static final String ALLOW_GUEST_ACCESS = "AllowGuestAccess";
-    private static final String GUESTS_GROUP = "Guests";
     private static Boolean _originalAllowGuestAccess = null;
     private static final Set<String> _guestReadGrants = new LinkedHashSet<>();
 

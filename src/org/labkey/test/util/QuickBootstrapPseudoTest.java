@@ -24,7 +24,7 @@ import org.labkey.test.LabKeySiteWrapper;
  * Not actually a test. Just piggy-backing on the test harness to make it easier to run.
  */
 @Category({QuickBootstrapPseudoTest.QuickBootstrap.class})
-@Order(Double.MIN_VALUE) // Bootstrap first
+@Order(Double.NEGATIVE_INFINITY) // Bootstrap first
 public class QuickBootstrapPseudoTest
 {
     @Test

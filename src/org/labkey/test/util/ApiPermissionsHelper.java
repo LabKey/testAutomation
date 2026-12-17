@@ -702,18 +702,4 @@ public class ApiPermissionsHelper extends PermissionsHelper
         return doesUserHaveRole(userEmail, APP_ADMIN_ROLE, "/");
     }
 
-    private static final String GUESTS_GROUP = "Guests";
-
-    /**
-     * Give guests Reader in folders that new servers keep private, such as /home.
-     * For tests of the signed-out experience, which starts at the home page.
-     */
-    public void allowGuestsToRead(String... containerPaths)
-    {
-        for (String path : containerPaths)
-        {
-            addMemberToRole(GUESTS_GROUP, PermissionsHelper.READER_ROLE, PermissionsHelper.MemberType.siteGroup, path);
-        }
-    }
-
 }
