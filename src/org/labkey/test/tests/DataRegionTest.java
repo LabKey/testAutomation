@@ -164,6 +164,7 @@ public class DataRegionTest extends AbstractQWPTest
                 new Actions(getDriver())
                         .keyDown(WebDriverUtils.MODIFIER_KEY)
                         .click(createChartMenuItem)
+                        .keyUp(WebDriverUtils.MODIFIER_KEY)
                         .perform());
         ChartTypeDialog chartTypeDialog = new ChartTypeDialog(getDriver());
         Assertions.assertThat(chartTypeDialog.getColumnList())
