@@ -34,7 +34,14 @@ public class AssistantPanelConversation implements AssistantConversation
     @Override
     public void send(String prompt, int timeoutMs)
     {
-        _panel.sendPrompt(prompt, timeoutMs);
+        try
+        {
+            _panel.sendPrompt(prompt, timeoutMs);
+        }
+        catch (LabKeyAssistantPanel.ErrorResponseException ignored)
+        {
+            // Recorded as the response; see isLastResponseError()
+        }
     }
 
     @Override
@@ -47,6 +54,12 @@ public class AssistantPanelConversation implements AssistantConversation
     public List<String> getLastResponseLinks()
     {
         return _panel.getLastAssistantResponseLinks();
+    }
+
+    @Override
+    public boolean isLastResponseError()
+    {
+        return _panel.isLastResponseError();
     }
 
     @Override

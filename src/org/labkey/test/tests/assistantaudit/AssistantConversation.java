@@ -41,6 +41,14 @@ public interface AssistantConversation
     List<String> getLastResponseLinks();
 
     /**
+     * @return whether the assistant answered with an error, e.g. a guardrail block or a provider failure
+     */
+    default boolean isLastResponseError()
+    {
+        return false;
+    }
+
+    /**
      * @return assistant-specific Results columns for the conversation so far, e.g. a suggested expression
      */
     default Map<String, String> getResultExtras()

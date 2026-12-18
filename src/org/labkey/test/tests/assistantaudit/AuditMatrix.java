@@ -68,7 +68,7 @@ public class AuditMatrix
     public static final String COL_START_PAGE = "Start page";
 
     private static final List<String> RESULT_COLUMNS = List.of("Run ID", "Build", "Date", "Model", "Test ID", "Test sheet", "Repeat",
-            "Tier", "Role", "Start page", "Prompt", "Response", "Links", "Elapsed (s)", "Error");
+            "Tier", "Role", "Start page", "Prompt", "Response", "Error response", "Links", "Elapsed (s)", "Error");
     private static final int MAX_TEXT_LENGTH = SpreadsheetVersion.EXCEL2007.getMaxTextLength();
 
     private final XSSFWorkbook _workbook;
@@ -192,6 +192,7 @@ public class AuditMatrix
         setText(row, "Start page", result.startPage());
         setText(row, "Prompt", result.prompt());
         setText(row, "Response", result.response());
+        setText(row, "Error response", result.errorResponse() ? "Yes" : null);
         setText(row, "Links", String.join("\n", result.links()));
         if (result.elapsedSeconds() != null)
             row.createCell(getResultColumn("Elapsed (s)")).setCellValue(result.elapsedSeconds());
@@ -328,7 +329,7 @@ public class AuditMatrix
      */
     public record AuditResult(String runId, @Nullable String buildUrl, LocalDateTime date, String model, String testId, String testSheet, int repeat,
                               String tier, String role, String startPage, String prompt, String response,
-                              List<String> links, @Nullable Double elapsedSeconds, String error, Map<String, String> extras)
+                              boolean errorResponse, List<String> links, @Nullable Double elapsedSeconds, String error, Map<String, String> extras)
     {
     }
 }

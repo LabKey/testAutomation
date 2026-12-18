@@ -196,7 +196,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 {
                     AuditResult result = runCase(auditCase, runId, repeat);
                     matrix.addResult(result);
-                    if (result.error() != null)
+                    if (result.error() != null || result.errorResponse())
                         errors++;
                 }
             }
@@ -211,8 +211,8 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         }
 
         int total = cases.size() * repeats;
-        log("%d of %d conversation(s) had errors".formatted(errors, total));
-        assertTrue("Every conversation failed. See the Error column of " + output, errors < total);
+        log("%d of %d conversation(s) had errors or error responses".formatted(errors, total));
+        assertTrue("Every conversation failed. See the Error and Error response columns of " + output, errors < total);
     }
 
     private AuditResult runCase(AuditCase auditCase, String runId, int repeat)
@@ -221,6 +221,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         int timeoutMs = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(RESPONSE_TIMEOUT_PROP),
                 String.valueOf(DEFAULT_RESPONSE_TIMEOUT_SECONDS))) * 1000;
         String response = null;
+        boolean errorResponse = false;
         Set<String> links = new LinkedHashSet<>();
         Map<String, String> extras = Map.of();
         Double elapsedSeconds = null;
@@ -258,6 +259,9 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 else
                     conversation.send(auditCase.prompt(), timeoutMs);
                 response = conversation.getLastResponse();
+                errorResponse = conversation.isLastResponseError();
+                if (errorResponse)
+                    log("Case %s got an error response: %s".formatted(auditCase.testId(), response));
                 links.addAll(conversation.getLastResponseLinks());
                 elapsedSeconds = (System.nanoTime() - start) / 1e9;
                 extras = conversation.getResultExtras();
@@ -288,7 +292,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         return new AuditResult(runId, BUILD_URL, LocalDateTime.now(), _model,
                 auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? SITE_ADMIN : auditCase.role(),
                 startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
-                new ArrayList<>(links), elapsedSeconds, error, extras);
+                errorResponse, new ArrayList<>(links), elapsedSeconds, error, extras);
     }
 
     /**

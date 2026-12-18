@@ -156,7 +156,7 @@ public class LabKeyAssistantPanel extends WebDriverComponent<LabKeyAssistantPane
     }
 
     /**
-     * Submit the prompt and wait for the assistant to respond. Fails if the response is an error.
+     * Submit the prompt and wait for the assistant to respond. Throws {@link ErrorResponseException} if the response is an error.
      */
     public LabKeyAssistantPanel submitPrompt()
     {
@@ -164,7 +164,7 @@ public class LabKeyAssistantPanel extends WebDriverComponent<LabKeyAssistantPane
     }
 
     /**
-     * Submit the prompt and wait up to {@code timeoutMs} for the assistant to respond. Fails if the response is an error.
+     * Submit the prompt and wait up to {@code timeoutMs} for the assistant to respond. Throws {@link ErrorResponseException} if the response is an error.
      */
     public LabKeyAssistantPanel submitPrompt(int timeoutMs)
     {
@@ -174,7 +174,7 @@ public class LabKeyAssistantPanel extends WebDriverComponent<LabKeyAssistantPane
         WebDriverWrapper.waitFor(() -> getAssistantResponses().size() > responseCount,
                 "No new assistant response appeared in chat history.", 10_000);
         if (isLastResponseError())
-            throw new AssertionError("Assistant responded with an error: " + getLastAssistantResponse());
+            throw new ErrorResponseException(getLastAssistantResponse());
         return this;
     }
 
@@ -342,6 +342,25 @@ public class LabKeyAssistantPanel extends WebDriverComponent<LabKeyAssistantPane
         public boolean isLeft()
         {
             return _left;
+        }
+    }
+
+    /**
+     * The assistant answered with an error response.
+     */
+    public static class ErrorResponseException extends AssertionError
+    {
+        private final String _response;
+
+        public ErrorResponseException(String response)
+        {
+            super("Assistant responded with an error: " + response);
+            _response = response;
+        }
+
+        public String getResponse()
+        {
+            return _response;
         }
     }
 
