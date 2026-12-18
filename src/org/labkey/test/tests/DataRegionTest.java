@@ -26,6 +26,7 @@ import org.labkey.remoteapi.issues.IssuesCommand;
 import org.labkey.remoteapi.query.ContainerFilter;
 import org.labkey.remoteapi.query.Filter;
 import org.labkey.remoteapi.query.InsertRowsCommand;
+import org.labkey.remoteapi.query.SaveQueryViewsCommand;
 import org.labkey.remoteapi.query.SelectRowsCommand;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
@@ -59,6 +60,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.labkey.test.params.FieldDefinition.DOMAIN_TRICKY_CHARACTERS;
 
@@ -79,6 +81,7 @@ public class DataRegionTest extends AbstractQWPTest
     private static final String DATA_CLASS_NAME = "AsyncCountData";
     private static final String ISSUE_LIST_NAME = "asynccountissues";
     private static final int ASYNC_ROW_COUNT = 5;
+    private static final String ASYNC_VIEW_NAME = "AsyncFilteredView";
 
     private static final String LIST_DATA;
     private static final int TOTAL_ROWS;
@@ -235,9 +238,12 @@ public class DataRegionTest extends AbstractQWPTest
             filterNames.add("Async-" + i);
         String filterValue = String.join(";", filterNames);
 
-        log("Async total row count: executeQuery");
-        verifyAsyncTotalRowCount("query", "executeQuery", Map.of("schemaName", "lists", "query.queryName", LIST_NAME),
-                "query", "Name", "aqua;black;blue", TOTAL_ROWS, 3);
+        log("Async total row count: executeQuery of a QueryView subclass keeps the synchronous count");
+        beginAt(WebTestHelper.buildURL("query", project, "executeQuery", Map.of("schemaName", "lists", "query.queryName", LIST_NAME, "query.maxRows", 2)));
+        DataRegionTable listTable = new DataRegionTable("query", getDriver());
+        assertNotEquals("Total row count should not load async for a ListQueryView",
+                Boolean.TRUE, listTable.api().executeScript("showPaginationCountAsync", Boolean.class));
+        listTable.assertPaginationText(1, 2, TOTAL_ROWS);
 
         log("Async total row count: sample type");
         TestDataGenerator samples = new SampleTypeDefinition(SAMPLE_TYPE_NAME).create(createDefaultConnection(), project);
@@ -247,6 +253,20 @@ public class DataRegionTest extends AbstractQWPTest
         int sampleTypeRowId = SampleTypeAPIHelper.getSampleTypeRowIds(project, SAMPLE_TYPE_NAME).getFirst();
         verifyAsyncTotalRowCount("experiment", "showSampleType", Map.of("rowId", sampleTypeRowId),
                 "Material", "Name", filterValue, ASYNC_ROW_COUNT, filterNames.size());
+
+        log("Async total row count: executeQuery");
+        verifyAsyncTotalRowCount("query", "executeQuery", Map.of("schemaName", "samples", "query.queryName", SAMPLE_TYPE_NAME),
+                "query", "Name", filterValue, ASYNC_ROW_COUNT, filterNames.size());
+
+        log("Async total row count: custom view filter, applied and ignored");
+        new SaveQueryViewsCommand("samples", SAMPLE_TYPE_NAME)
+                .addView(ASYNC_VIEW_NAME, List.of("Name"), List.of(new Filter("Name", filterValue, Filter.Operator.IN)), true, false)
+                .execute(createDefaultConnection(), project);
+        Map<String, Object> viewParams = Map.of("schemaName", "samples", "query.queryName", SAMPLE_TYPE_NAME, "query.viewName", ASYNC_VIEW_NAME);
+        verifyAsyncTotalRowCount("query", "executeQuery", viewParams, "query", filterNames.size());
+        Map<String, Object> ignoreFilterParams = new HashMap<>(viewParams);
+        ignoreFilterParams.put("query.ignoreFilter", 1);
+        verifyAsyncTotalRowCount("query", "executeQuery", ignoreFilterParams, "query", ASYNC_ROW_COUNT);
 
         log("Async total row count: data class");
         TestDataGenerator data = new DataClassDefinition(DATA_CLASS_NAME).create(createDefaultConnection(), project);
@@ -289,17 +309,20 @@ public class DataRegionTest extends AbstractQWPTest
     private void verifyAsyncTotalRowCount(String controller, String action, Map<String, Object> params, String regionName,
                                           String filterColumn, String filterValue, int totalRows, int filteredRows)
     {
+        verifyAsyncTotalRowCount(controller, action, params, regionName, totalRows);
+        Map<String, Object> filteredParams = new HashMap<>(params);
+        filteredParams.put(regionName + "." + filterColumn + "~in", filterValue);
+        verifyAsyncTotalRowCount(controller, action, filteredParams, regionName, filteredRows);
+    }
+
+    private void verifyAsyncTotalRowCount(String controller, String action, Map<String, Object> params, String regionName, int totalRows)
+    {
         Map<String, Object> urlParams = new HashMap<>(params);
         urlParams.put(regionName + ".maxRows", 2);
         beginAt(WebTestHelper.buildURL(controller, getProjectName(), action, urlParams));
         DataRegionTable table = new DataRegionTable(regionName, getDriver());
         assertTotalRowCountAsync(table);
         table.assertPaginationText(1, 2, totalRows);
-
-        urlParams.put(regionName + "." + filterColumn + "~in", filterValue);
-        beginAt(WebTestHelper.buildURL(controller, getProjectName(), action, urlParams));
-        table = new DataRegionTable(regionName, getDriver());
-        table.assertPaginationText(1, 2, filteredRows);
     }
 
     private void assertTotalRowCountAsync(DataRegionTable table)
@@ -330,6 +353,7 @@ public class DataRegionTest extends AbstractQWPTest
         beginAt(url.getFile());
 
         DataRegionTable table = new DataRegionTable(dataRegionName, getDriver());
+        assertTotalRowCountAsync(table);
         assertEquals(TOTAL_ROWS, table.getDataRowCount());
         assertEquals("aqua", table.getDataAsText(0, "Name"));
         assertEquals("#FFFF00", table.getDataAsText(15, "Hex"));
