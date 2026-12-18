@@ -167,8 +167,11 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
      */
     public void clickMarkAll()
     {
-        expand();
-        elementCache().markAll().click();
+        getWrapper().shortWait().ignoring(StaleElementReferenceException.class).until(_ -> {
+            expand();
+            elementCache().markAll().click();
+            return true;
+        });
     }
 
     public ImportsPage clickViewAll()
