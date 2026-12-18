@@ -20,24 +20,39 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.assertj.core.api.Assertions;
 import org.junit.Test;
 import org.junit.experimental.categories.Category;
+import org.labkey.remoteapi.CommandException;
+import org.labkey.remoteapi.issues.IssueModel;
+import org.labkey.remoteapi.issues.IssuesCommand;
+import org.labkey.remoteapi.query.ContainerFilter;
+import org.labkey.remoteapi.query.Filter;
+import org.labkey.remoteapi.query.InsertRowsCommand;
+import org.labkey.remoteapi.query.SelectRowsCommand;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
+import org.labkey.test.WebTestHelper;
 import org.labkey.test.categories.Daily;
 import org.labkey.test.categories.Data;
 import org.labkey.test.components.ChartTypeDialog;
 import org.labkey.test.params.FieldDefinition;
 import org.labkey.test.params.FieldDefinition.ColumnType;
+import org.labkey.test.params.experiment.DataClassDefinition;
+import org.labkey.test.params.experiment.SampleTypeDefinition;
 import org.labkey.test.util.DataRegionExportHelper;
 import org.labkey.test.util.DataRegionTable;
 import org.labkey.test.util.EscapeUtil;
+import org.labkey.test.util.TestDataGenerator;
+import org.labkey.test.util.exp.SampleTypeAPIHelper;
 import org.labkey.test.util.selenium.WebDriverUtils;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.Actions;
 
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +74,11 @@ public class DataRegionTest extends AbstractQWPTest
             new FieldDefinition("Name", ColumnType.String).setDescription("Color Name");
     private static final FieldDefinition HEX_COLUMN =
             new FieldDefinition("Hex", ColumnType.String).setDescription("Hexadecimal");
+
+    private static final String SAMPLE_TYPE_NAME = "AsyncCountSamples";
+    private static final String DATA_CLASS_NAME = "AsyncCountData";
+    private static final String ISSUE_LIST_NAME = "asynccountissues";
+    private static final int ASYNC_ROW_COUNT = 5;
 
     private static final String LIST_DATA;
     private static final int TOTAL_ROWS;
@@ -148,6 +168,7 @@ public class DataRegionTest extends AbstractQWPTest
         DataRegionTable dataRegionTable = dataRegionTest(url, INJECT_CHARS_2);
         testOpenMenuItemInNewTab(dataRegionTable);
         exportLoggingTest();
+        testAsyncTotalRowCount();
 
         testQWPDemoPage();
     }
@@ -201,6 +222,90 @@ public class DataRegionTest extends AbstractQWPTest
         list = new DataRegionTable("query", getDriver());
         list.clickRowDetails(list.getRowIndex("Project", getProjectName()));
         assertTextPresent(LIST_NAME);
+    }
+
+    /**
+     * Issue 51036: pages that opt in to loading the total row count with a separate query API request
+     */
+    private void testAsyncTotalRowCount() throws IOException, CommandException
+    {
+        String project = getProjectName();
+        List<String> filterNames = new ArrayList<>();
+        for (int i = 1; i <= 3; i++)
+            filterNames.add("Async-" + i);
+        String filterValue = String.join(";", filterNames);
+
+        log("Async total row count: executeQuery");
+        verifyAsyncTotalRowCount("query", "executeQuery", Map.of("schemaName", "lists", "query.queryName", LIST_NAME),
+                "query", "Name", "aqua;black;blue", TOTAL_ROWS, 3);
+
+        log("Async total row count: sample type");
+        TestDataGenerator samples = new SampleTypeDefinition(SAMPLE_TYPE_NAME).create(createDefaultConnection(), project);
+        for (int i = 1; i <= ASYNC_ROW_COUNT; i++)
+            samples.addCustomRow(Map.of("Name", "Async-" + i));
+        samples.insertRows();
+        int sampleTypeRowId = SampleTypeAPIHelper.getSampleTypeRowIds(project, SAMPLE_TYPE_NAME).getFirst();
+        verifyAsyncTotalRowCount("experiment", "showSampleType", Map.of("rowId", sampleTypeRowId),
+                "Material", "Name", filterValue, ASYNC_ROW_COUNT, filterNames.size());
+
+        log("Async total row count: data class");
+        TestDataGenerator data = new DataClassDefinition(DATA_CLASS_NAME).create(createDefaultConnection(), project);
+        for (int i = 1; i <= ASYNC_ROW_COUNT; i++)
+            data.addCustomRow(Map.of("Name", "Async-" + i));
+        data.insertRows();
+        verifyAsyncTotalRowCount("experiment", "showDataClass", Map.of("name", DATA_CLASS_NAME),
+                "query", "Name", filterValue, ASYNC_ROW_COUNT, filterNames.size());
+
+        log("Async total row count: issues list");
+        _containerHelper.enableModule(project, "Issues");
+        InsertRowsCommand insertIssueList = new InsertRowsCommand("issues", "IssueListDef");
+        insertIssueList.addRow(Map.of("Label", ISSUE_LIST_NAME, "Kind", "IssueDefinition"));
+        insertIssueList.execute(createDefaultConnection(), project);
+        List<IssueModel> issues = new ArrayList<>();
+        for (int i = 1; i <= ASYNC_ROW_COUNT; i++)
+        {
+            issues.add(new IssueModel().setTitle("Async-" + i).setIssueDefName(ISSUE_LIST_NAME).setPriority(3)
+                    .setAssignedTo(_userHelper.getUserId(getCurrentUser())).setAction(IssueModel.IssueAction.insert));
+        }
+        IssuesCommand issuesCommand = new IssuesCommand();
+        issuesCommand.setIssues(issues);
+        issuesCommand.execute(createDefaultConnection(), project);
+        verifyAsyncTotalRowCount("issues", "list", Map.of("issueDefName", ISSUE_LIST_NAME),
+                "issues-" + ISSUE_LIST_NAME, "Title", filterValue, ASYNC_ROW_COUNT, filterNames.size());
+
+        log("Async total row count: audit log");
+        SelectRowsCommand auditCount = new SelectRowsCommand("auditLog", "ListAuditEvent");
+        auditCount.setContainerFilter(ContainerFilter.AllFolders);
+        auditCount.addFilter("Container/Name", project, Filter.Operator.EQUAL);
+        int listEventCount = auditCount.execute(createDefaultConnection(), "/").getRowCount().intValue();
+        assertTrue("Expected more than one list audit event for the project", listEventCount > 1);
+        beginAt(WebTestHelper.buildURL("audit", "showAuditLog",
+                Map.of("view", "ListAuditEvent", "query.Container/Name~eq", project, "query.maxRows", 1)));
+        DataRegionTable auditTable = new DataRegionTable("query", getDriver());
+        assertTotalRowCountAsync(auditTable);
+        auditTable.assertPaginationText(1, 1, listEventCount);
+    }
+
+    private void verifyAsyncTotalRowCount(String controller, String action, Map<String, Object> params, String regionName,
+                                          String filterColumn, String filterValue, int totalRows, int filteredRows)
+    {
+        Map<String, Object> urlParams = new HashMap<>(params);
+        urlParams.put(regionName + ".maxRows", 2);
+        beginAt(WebTestHelper.buildURL(controller, getProjectName(), action, urlParams));
+        DataRegionTable table = new DataRegionTable(regionName, getDriver());
+        assertTotalRowCountAsync(table);
+        table.assertPaginationText(1, 2, totalRows);
+
+        urlParams.put(regionName + "." + filterColumn + "~in", filterValue);
+        beginAt(WebTestHelper.buildURL(controller, getProjectName(), action, urlParams));
+        table = new DataRegionTable(regionName, getDriver());
+        table.assertPaginationText(1, 2, filteredRows);
+    }
+
+    private void assertTotalRowCountAsync(DataRegionTable table)
+    {
+        assertEquals("Total row count should load async for data region '" + table.getDataRegionName() + "'",
+                Boolean.TRUE, table.api().executeScript("showPaginationCountAsync", Boolean.class));
     }
 
     private void createList()
