@@ -1113,12 +1113,11 @@ public class DataRegionTable extends DataRegion
         //Select combo box item
         sleep(1000);
         getWrapper()._extHelper.selectComboBoxItem("Filter Type:", filter1Type);
-        sleep(1000);
 
         if (filter1 != null && !filter1Type.contains("Blank"))
         {
             String id = (filter1Type.matches("Contains One Of|Does Not Contain Any Of|Equals One Of|Does Not Equal Any Of")) ? "value_1-1" : "value_1";
-            getWrapper().setFormElement(Locator.id(id), filter1);
+            setFilterValue(id, filter1);
         }
 
         if (filter2Type != null && !filter2Type.contains("Blank"))
@@ -1127,9 +1126,20 @@ public class DataRegionTable extends DataRegion
             getWrapper()._extHelper.selectComboBoxItem("and:", filter2Type);
             if (filter2 != null)
             {
-                getWrapper().setFormElement(Locator.id("value_2"), filter2);
+                setFilterValue("value_2", filter2);
             }
         }
+    }
+
+    private void setFilterValue(String inputId, String value)
+    {
+        WebElement input = Locator.id(inputId).notHidden().waitForElement(getWrapper().getDriver(), WAIT_FOR_JAVASCRIPT);
+        // Selecting a filter type refocuses its combo after 50ms, so typing in that window truncates the value
+        WebDriverWrapper.waitFor(() -> {
+            getWrapper().setFormElement(input, value);
+            String actual = getWrapper().getFormElement(input);
+            return !(actual.length() < value.length() && value.startsWith(actual));
+        }, "Failed to set filter value in " + inputId, WAIT_FOR_JAVASCRIPT);
     }
 
     public void setUpFacetedFilter(CharSequence columnIdentifier, String... values)
