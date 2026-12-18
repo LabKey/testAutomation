@@ -285,6 +285,7 @@ public class DataRegionTable extends DataRegion
     public void assertPaginationText(int firstRow, int lastRow, int totalRows)
     {
         String expected = String.format("%,d", firstRow) + " - " + String.format("%,d", lastRow) + " of " + String.format("%,d", totalRows);
+        waitForTotalRowCount();
         String fullPaginationText = Locator.css(".paging-widget > a")
                 .findElement(elementCache().getButtonBar()).getText();
 
@@ -1112,6 +1113,7 @@ public class DataRegionTable extends DataRegion
         //Select combo box item
         sleep(1000);
         getWrapper()._extHelper.selectComboBoxItem("Filter Type:", filter1Type);
+        sleep(1000);
 
         if (filter1 != null && !filter1Type.contains("Blank"))
         {
@@ -1297,6 +1299,7 @@ public class DataRegionTable extends DataRegion
      */
     public void showAll()
     {
+        waitForTotalRowCount();
         rowSelector().showAll();
     }
 
