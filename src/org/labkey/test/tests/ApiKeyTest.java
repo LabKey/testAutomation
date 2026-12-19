@@ -75,6 +75,9 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.labkey.test.util.PermissionsHelper.EDITOR_ROLE;
 import static org.labkey.test.util.PermissionsHelper.PROJECT_ADMIN_ROLE;
+import static org.labkey.test.util.SiteSettingsHelper.ALLOW_API_KEYS;
+import static org.labkey.test.util.SiteSettingsHelper.ALLOW_SESSION_KEYS;
+import static org.labkey.test.util.SiteSettingsHelper.API_KEY_EXPIRATION_SECONDS;
 
 @Category({Daily.class})
 @BaseWebDriverTest.ClassTimeout(minutes = 4)
@@ -87,9 +90,6 @@ public class ApiKeyTest extends BaseWebDriverTest
     private static final String LIST_VALUE = "value";
     private static final TestUser EDITOR_USER = new TestUser("editor@apikey.test");
     private static final AtomicInteger valueCount = new AtomicInteger();
-    private static final String ALLOW_API_KEYS = "allowApiKeys";
-    private static final String API_KEY_EXPIRATION_SECONDS = "apiKeyExpirationSeconds";
-    private static final String ALLOW_SESSION_KEYS = "allowSessionKeys";
 
     // Static so a setting changed in one test method is restored by doCleanup on a later instance
     private static final SiteSettingsHelper SITE_SETTINGS = new SiteSettingsHelper();

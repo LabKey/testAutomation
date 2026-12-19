@@ -18,7 +18,6 @@ package org.labkey.test.tests;
 
 import com.github.sardine.DavResource;
 import com.github.sardine.Sardine;
-import com.github.sardine.SardineFactory;
 import com.github.sardine.impl.SardineException;
 import org.apache.hc.core5.http.HttpStatus;
 import org.junit.Assume;
@@ -41,6 +40,7 @@ import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.SimpleHttpRequest;
 import org.labkey.test.util.SimpleHttpResponse;
+import org.labkey.test.util.SiteSettingsHelper;
 import org.labkey.test.util.TestUser;
 import org.labkey.test.util.core.webdav.WebDavUploadHelper;
 import org.labkey.test.util.core.webdav.WebDavUrlFactory;
@@ -59,6 +59,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.labkey.test.util.SiteSettingsHelper.ALLOW_SESSION_KEYS;
 
 @Category(Daily.class)
 @BaseWebDriverTest.ClassTimeout(minutes = 4)
@@ -79,6 +80,9 @@ public class WebDavTest extends BaseWebDriverTest
     private final String baseWebDavUrl = WebDavUtils.buildBaseWebDavUrl(getProjectName(), "@files/");
     private final String baseWebFilesUrl = WebDavUtils.buildBaseWebfilesUrl(getProjectName());
 
+    // Static so a setting changed in one test method is restored by doCleanup on a later instance
+    private static final SiteSettingsHelper SITE_SETTINGS = new SiteSettingsHelper();
+
     @Override
     protected String getProjectName()
     {
@@ -96,8 +100,9 @@ public class WebDavTest extends BaseWebDriverTest
     {
         _containerHelper.createProject(getProjectName(), null);
         EDITOR.create(this)
-            .setInitialPassword()
             .addPermission("Editor", getProjectName());
+
+        SITE_SETTINGS.setSetting(ALLOW_SESSION_KEYS, true);
     }
 
     protected String getFirstExpectedFile()
@@ -171,7 +176,7 @@ public class WebDavTest extends BaseWebDriverTest
     @Test
     public void testScriptCheck() throws Exception
     {
-        Sardine editor = SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword());
+        Sardine editor = WebDavUtils.beginSardineImpersonating(EDITOR);
         WebDavUploadHelper dav = new WebDavUploadHelper(WebDavUrlFactory.webDavUrlFactory(getProjectName()), editor);
 
         log("Verify HTML and SVG containing script can't be uploaded");
@@ -194,6 +199,8 @@ public class WebDavTest extends BaseWebDriverTest
         editor.move(dav.getUrl("clean.html"), dav.getUrl("moved.html"));
         assertTrue("Copied SVG should exist", dav.fileExists("copied.svg"));
         assertTrue("Moved HTML should exist", dav.fileExists("moved.html"));
+
+        EDITOR.stopImpersonating();
     }
 
     // GH Issue 1972
@@ -201,7 +208,7 @@ public class WebDavTest extends BaseWebDriverTest
     public void testInlineDisposition() throws Exception
     {
         WebDavUploadHelper dav = new WebDavUploadHelper(WebDavUrlFactory.webDavUrlFactory(getProjectName()),
-                SardineFactory.begin(EDITOR.getEmail(), EDITOR.getPassword()));
+                WebDavUtils.beginSardineImpersonating(EDITOR));
 
         log("Verify XML isn't checked for script, since it always downloads");
         dav.putText("disposition.xml", "<data><x:script xmlns:x=\"http://www.w3.org/1999/xhtml\">alert(1)</x:script></data>");
@@ -213,12 +220,14 @@ public class WebDavTest extends BaseWebDriverTest
         dav.putText("disposition.txt", TEXT);
         assertFalse("SVG shouldn't be forced to download", getContentDisposition("disposition.svg").startsWith("attachment"));
         assertEquals("Text should open inline when asked", "inline", getContentDisposition("disposition.txt?contentDisposition=inline"));
+
+        EDITOR.stopImpersonating();
     }
 
     private String getContentDisposition(String fileAndQuery) throws IOException
     {
         SimpleHttpRequest request = new SimpleHttpRequest(baseWebDavUrl + fileAndQuery);
-        request.setLogin(EDITOR.getEmail(), EDITOR.getPassword());
+        request.copySession(getDriver());
         SimpleHttpResponse response = request.getResponse();
         assertEquals("Wrong response for " + fileAndQuery, HttpStatus.SC_OK, response.getResponseCode());
         return response.getResponseHeaderFields().entrySet().stream()
@@ -408,6 +417,7 @@ public class WebDavTest extends BaseWebDriverTest
         _containerHelper.deleteProject(getProjectName(), afterTest);
         _containerHelper.deleteProject(OTHER_PROJECT, false);       // Don't fail if not all tests were requested
         _userHelper.deleteUsers(afterTest, EDITOR);
+        SITE_SETTINGS.restoreSettings();
     }
 
     @Override
