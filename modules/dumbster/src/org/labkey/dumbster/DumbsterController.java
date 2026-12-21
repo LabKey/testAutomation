@@ -17,6 +17,7 @@
 package org.labkey.dumbster;
 
 import com.dumbster.smtp.SmtpMessage;
+import jakarta.servlet.http.HttpServletResponse;
 import org.labkey.api.action.ApiResponse;
 import org.labkey.api.action.ApiSimpleResponse;
 import org.labkey.api.action.ExportAction;
@@ -29,7 +30,6 @@ import org.labkey.api.security.permissions.AdminPermission;
 import org.labkey.api.security.permissions.ReadPermission;
 import org.labkey.api.settings.AppProps;
 import org.labkey.api.settings.WriteableAppProps;
-import org.labkey.api.util.HtmlString;
 import org.labkey.api.util.MailHelper;
 import org.labkey.api.view.ActionURL;
 import org.labkey.api.view.HtmlView;
@@ -42,7 +42,6 @@ import org.labkey.dumbster.view.MailWebPart;
 import org.springframework.validation.BindException;
 import org.springframework.web.servlet.ModelAndView;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 
 /**
@@ -66,7 +65,7 @@ public class DumbsterController extends SpringActionController
             if (getUser().hasRootAdminPermission())
                 return new MailWebPart();
             else
-                return new HtmlView(HtmlString.unsafe("You must be a site or application administrator to view the email record."));
+                return HtmlView.of("You must be a site or application administrator to view the email record.");
         }
 
         @Override

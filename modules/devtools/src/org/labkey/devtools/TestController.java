@@ -899,7 +899,7 @@ public class TestController extends SpringActionController
         public ModelAndView getView(ExceptionForm form, BindException errors)
         {
             if (getViewContext().getRequest().getParameterMap().containsKey("_retry_"))
-                return new HtmlView(HtmlString.of("Second time's a charm"));
+                return HtmlView.of("Second time's a charm");
             throw new PessimisticLockingFailureException("Try again", null);
         }
 
@@ -917,7 +917,7 @@ public class TestController extends SpringActionController
         public ModelAndView getView(Object o, BindException errors)
         {
             String title = getViewContext().getActionURL().getParameter("title");
-            return new HtmlView(title, HtmlString.of("This is my HTML"));
+            return HtmlView.of(title, "This is my HTML");
         }
 
         @Override
@@ -1158,7 +1158,7 @@ public class TestController extends SpringActionController
         @Override
         public ModelAndView getView(Object o, BindException errors) throws Exception
         {
-            return new HtmlView(HtmlString.of(getViewContext().getRequest().getMethod()));
+            return HtmlView.of(getViewContext().getRequest().getMethod());
         }
 
         @Override
@@ -1197,7 +1197,7 @@ public class TestController extends SpringActionController
             getPageConfig().addClientDependency(ClientDependency.fromPath("internal/jQuery"));
             getPageConfig().addClientDependency(ClientDependency.fromPath("clientapi"));
             getPageConfig().addClientDependency(ClientDependency.fromPath("query/testquery.js"));
-            return HtmlView.unsafe("<div id=testQueryDiv style='min-height:600px;min-width:800px;' nonce='" + filter(getPageConfig().getScriptNonce()) + "'></div>");
+            return new HtmlView(DOM.DIV(DOM.at(DOM.Attribute.id, "testQueryDiv", DOM.Attribute.style, "min-height:600px;min-width:800px;", DOM.Attribute.nonce, getPageConfig().getScriptNonce())));
         }
 
         @Override
@@ -1229,7 +1229,8 @@ public class TestController extends SpringActionController
                         }
                       });
                     }
-                    </script>""".formatted(HttpView.currentPageConfig().getScriptNonce())));
+                    </script>""".formatted(HttpView.currentPageConfig().getScriptNonce())
+            ));
         }
 
         @Override
@@ -1325,7 +1326,7 @@ public class TestController extends SpringActionController
 
             new SqlExecutor(DbScope.getLabKeyScope()).execute(new SQLFragment("UPDATE core.Containers SET Name = 'xxx' WHERE 1 = 0"));
 
-            return new HtmlView(HtmlString.of("UPDATE via GET was allowed!"));
+            return HtmlView.of("UPDATE via GET was allowed!");
         }
 
         @Override
@@ -1346,7 +1347,7 @@ public class TestController extends SpringActionController
         public ModelAndView getView(Object o, boolean reshow, BindException errors)
         {
             setTitle("Execute Mutating SQL via POST");
-            return new HtmlView(HtmlString.of(reshow ? "UPDATE via POST was allowed!" : "Need to POST to this action"));
+            return HtmlView.of(reshow ? "UPDATE via POST was allowed!" : "Need to POST to this action");
         }
 
         @Override
