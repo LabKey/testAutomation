@@ -1197,7 +1197,7 @@ public class TestController extends SpringActionController
             getPageConfig().addClientDependency(ClientDependency.fromPath("internal/jQuery"));
             getPageConfig().addClientDependency(ClientDependency.fromPath("clientapi"));
             getPageConfig().addClientDependency(ClientDependency.fromPath("query/testquery.js"));
-            return new HtmlView(DOM.DIV(DOM.at(DOM.Attribute.id, "testQueryDiv", DOM.Attribute.style, "min-height:600px;min-width:800px;", DOM.Attribute.nonce, getPageConfig().getScriptNonce())));
+            return new HtmlView(DOM.DIV(DOM.at(DOM.Attribute.id, "testQueryDiv", DOM.Attribute.style, "min-height:600px;min-width:800px;")));
         }
 
         @Override
