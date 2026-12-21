@@ -1,6 +1,7 @@
 package org.labkey.test.components.ui.grids;
 
 import org.labkey.test.Locator;
+import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.components.bootstrap.ModalDialog;
 import org.labkey.test.components.html.RadioButton;
 import org.openqa.selenium.WebDriver;
@@ -60,13 +61,21 @@ public class SequenceExportDialog extends ModalDialog
 
     public File export()
     {
-        return getWrapper().doAndWaitForDownload(elementCache().exportButton::click);
+        return getWrapper().doAndWaitForDownload(readyExportButton()::click);
     }
 
     // For exports the server rejects, where no download arrives
     public void clickExport()
     {
-        elementCache().exportButton.click();
+        readyExportButton().click();
+    }
+
+    // Export stays disabled until the preview of exportable records returns, and again after each option change
+    private WebElement readyExportButton()
+    {
+        WebElement button = elementCache().exportButton;
+        WebDriverWrapper.waitFor(button::isEnabled, "Export FASTA was not enabled", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
+        return button;
     }
 
     public void clickCancel()
