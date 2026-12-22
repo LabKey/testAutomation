@@ -2881,12 +2881,11 @@ public abstract class BaseWebDriverTest extends LabKeySiteWrapper implements Cle
 
     public void dismissReleaseBanner(String productName, boolean dismiss)
     {
-        String lkVersion = (String) executeScript("return LABKEY.versionString;");
-        String dismissBannerKey = DISMISSED_STORAGE_PREFIX + productName + lkVersion;
+        String bannerKeyPrefix = DISMISSED_STORAGE_PREFIX + productName;
         if (dismiss)
-            executeScript("localStorage.setItem('" + dismissBannerKey + "', 'true')");
+            executeScript("localStorage.setItem(arguments[0] + LABKEY.versionString, 'true')", bannerKeyPrefix);
         else
-            executeScript("localStorage.removeItem('" + dismissBannerKey + "')");
+            executeScript("localStorage.removeItem(arguments[0] + LABKEY.versionString)", bannerKeyPrefix);
     }
 
     protected void verifyQueryAPI(String schema, String dataType, Map<String, Object> row, boolean isInsert, String... errorMsg)
