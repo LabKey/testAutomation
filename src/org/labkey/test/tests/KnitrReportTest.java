@@ -44,6 +44,12 @@ public class KnitrReportTest extends AbstractKnitrReportTest
 {
     private static final Path rmdDependenciesReport = scriptpadReports.resolve("kable.rmd");
 
+    @Override
+    protected void setPandocEnabled(boolean enable)
+    {
+        _rReportHelper.setPandocEnabled(RReportHelper.getReportEngineName(), enable);
+    }
+
     @Nullable
     @Override
     protected String getProjectName()

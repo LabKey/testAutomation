@@ -18,10 +18,12 @@ package org.labkey.test.util;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestFileUtils;
 import org.labkey.test.TestProperties;
+import org.labkey.test.WebTestHelper;
 import org.labkey.test.components.ext4.Checkbox;
 import org.labkey.test.components.html.BootstrapMenu;
 import org.labkey.test.pages.ConfigureReportsAndScriptsPage;
@@ -34,6 +36,10 @@ import org.openqa.selenium.WebElement;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -100,6 +106,14 @@ public class RReportHelper
     public static final String LOCAL_R_ENGINE = "R Scripting Engine";
     public static final String R_DOCKER_SCRIPTING_ENGINE = "R Docker Scripting Engine";
     public static final String REMOTE_R_SERVE ="Remote R Scripting Engine";
+    public static final String REMOTE_R_RUNNER = "R Remote Runner Scripting Engine";
+
+    /** Settings that 'webtest.remoteRunner.*' can supply. Defaults match the local MinIO and script-runner 'just' recipes. */
+    private static final Map<String, String> REMOTE_RUNNER_DEFAULTS = Map.of(
+        "endpoint", "http://localhost:8090",
+        "bucket", "r-jobs",
+        "region", "us-west-2",
+        "s3Endpoint", "");
 
     private static final String INSTALL_RLABKEY = "install.packages(\"Rlabkey\", repos=\"http://cran.r-project.org\")";
 
@@ -205,12 +219,21 @@ public class RReportHelper
     }
 
     /**
-     * Ensure that an R script engine is configured
+     * Ensure that an R script engine is configured. With 'webtest.r.engine=remoteRunner', reports use the remote script
+     * runner while transform and pipeline scripts, which it can't run, keep the local engine.
      * @param useDocker Specify whether the Dockerized R engine should be used
-     * @return R version (e.g. 3.4.2); or "RDocker" for dockerized R engine
+     * @return Server's R version (e.g. 3.4.2); or "RDocker" for dockerized R engine
      */
     @LogMethod
     public String ensureRConfig(boolean useDocker)
+    {
+        String rVersion = ensureServerRConfig(useDocker);
+        if (!useDocker && isRemoteRunnerRequested())
+            ensureRemoteRunnerConfig();
+        return rVersion;
+    }
+
+    private String ensureServerRConfig(boolean useDocker)
     {
         ConfigureReportsAndScriptsPage scripts = ConfigureReportsAndScriptsPage.beginAt(_test);
 
@@ -275,6 +298,100 @@ public class RReportHelper
             scripts.setSiteDefault(LOCAL_R_ENGINE);
         }
         return rVersion;
+    }
+
+    public static boolean isRemoteRunnerRequested()
+    {
+        return "remoteRunner".equalsIgnoreCase(System.getProperty("webtest.r.engine"));
+    }
+
+    /** @return name of the engine that {@link #ensureRConfig()} makes the site default for reports */
+    public static String getReportEngineName()
+    {
+        return isRemoteRunnerRequested() ? REMOTE_R_RUNNER : LOCAL_R_ENGINE;
+    }
+
+    /**
+     * Make the remote script runner the site default R engine for reports, skipping the test if the runner isn't up.
+     * The runner's bearer token and the object store login must already be available to the server.
+     */
+    @LogMethod
+    public void ensureRemoteRunnerConfig()
+    {
+        Assume.assumeFalse("Unable to configure the remote script runner on a remote server or as app admin.",
+            TestProperties.isServerRemote() || TestProperties.isPrimaryUserAppAdmin());
+
+        configureRemoteRunnerSettings();
+
+        ConfigureReportsAndScriptsPage scripts = ConfigureReportsAndScriptsPage.beginAt(_test);
+        if (!scripts.isEnginePresent(REMOTE_R_RUNNER))
+            scripts.addEngineWithDefaults(EngineType.REMOTE_R_RUNNER);
+        scripts.setSiteDefault(REMOTE_R_RUNNER, ConfigureReportsAndScriptsPage.EngineContext.REPORT);
+    }
+
+    /** Apply 'webtest.remoteRunner.*' properties. If there are none, the server's saved settings are used untouched. */
+    private void configureRemoteRunnerSettings()
+    {
+        String settingsUrl = WebTestHelper.buildURL("cloudServices", "configureRemoteRunner");
+        _test.beginAt(settingsUrl);
+
+        String endpoint = _test.getFormElement(Locator.name("endpoint"));
+        Map<String, String> changes = new LinkedHashMap<>();
+        if (REMOTE_RUNNER_DEFAULTS.keySet().stream().anyMatch(name -> getRemoteRunnerProperty(name) != null))
+        {
+            REMOTE_RUNNER_DEFAULTS.forEach((name, defaultValue) -> {
+                String saved = _test.getFormElement(Locator.name(name));
+                String value = StringUtils.firstNonBlank(getRemoteRunnerProperty(name), saved, defaultValue);
+                if (value != null && !value.equals(saved))
+                    changes.put(name, value);
+            });
+            endpoint = changes.getOrDefault("endpoint", endpoint);
+        }
+
+        assumeRemoteRunnerAvailable(endpoint);
+
+        // S3-compatible stores such as MinIO need path-style addressing
+        Locator pathStyle = Locator.checkboxByName("pathStyleAccess");
+        boolean enablePathStyle = getRemoteRunnerProperty("s3Endpoint") != null
+            && !pathStyle.findElement(_test.getDriver()).isSelected();
+        if (!changes.isEmpty() || enablePathStyle)
+        {
+            TestLogger.log("Updating remote script runner settings: " + changes);
+            changes.forEach((name, value) -> _test.setFormElement(Locator.name(name), value));
+            if (enablePathStyle)
+                _test.checkCheckbox(pathStyle);
+            _test.clickButton("Save");
+            _test.assertNoLabKeyErrors();
+            _test.beginAt(settingsUrl);
+        }
+
+        Assert.assertTrue("Remote script runner is not fully configured. It needs an endpoint, bucket, region and bearer token.",
+            _test.isElementPresent(Locator.byClass("fa-check-circle")));
+    }
+
+    private static String getRemoteRunnerProperty(String name)
+    {
+        return StringUtils.trimToNull(System.getProperty("webtest.remoteRunner." + name));
+    }
+
+    private static void assumeRemoteRunnerAvailable(String endpoint)
+    {
+        Assume.assumeFalse("No remote script runner endpoint is configured.", StringUtils.isBlank(endpoint));
+        String healthUrl = StringUtils.stripEnd(endpoint.trim(), "/") + "/health";
+        int status;
+        try
+        {
+            HttpURLConnection connection = (HttpURLConnection) URI.create(healthUrl).toURL().openConnection();
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(5_000);
+            status = connection.getResponseCode();
+        }
+        catch (IOException e)
+        {
+            Assume.assumeNoException("Remote script runner is not running: " + healthUrl, e);
+            return;
+        }
+        Assume.assumeTrue("Remote script runner returned " + status + ": " + healthUrl, status == HttpURLConnection.HTTP_OK);
     }
 
     public void configureRemoteRserve()

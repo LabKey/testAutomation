@@ -234,6 +234,7 @@ public class RlabkeyTest extends BaseWebDriverTest
     public void testRlabkeyWebDavApi() throws Exception
     {
         Assume.assumeFalse("Skipping webdav API test on remote server.", TestProperties.isServerRemote());
+        Assume.assumeFalse("Scripts read and write server file paths, which the remote script runner can't see.", RReportHelper.isRemoteRunnerRequested());
 
         Map<String, String> scriptReplacements = new HashMap<>();
 
