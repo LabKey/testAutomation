@@ -15,6 +15,7 @@
  */
 package org.labkey.test.tests.assistantaudit;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.junit.BeforeClass;
@@ -25,6 +26,7 @@ import org.labkey.remoteapi.CommandException;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestFileUtils;
+import org.labkey.test.TestProperties;
 import org.labkey.test.WebTestHelper;
 import org.labkey.test.pages.assistant.AssistantStatusPage;
 import org.labkey.test.tests.assistantaudit.AuditMatrix.AuditCase;
@@ -39,6 +41,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,8 +64,13 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final String REPEATS_PROP = "webtest.assistant.repeats";
     private static final String RUN_ID_PROP = "webtest.assistant.runId";
     private static final String RESPONSE_TIMEOUT_PROP = "webtest.assistant.responseTimeout";
+    // Runs only the first N cases of each Tests tab, e.g. to try test changes without spending many LLM tokens
+    private static final String CASES_PER_SHEET_PROP = "webtest.assistant.casesPerSheet";
     // TeamCity's env.BUILD_URL
     private static final String BUILD_URL = System.getenv("BUILD_URL");
+    // Shared by every audit test in the JVM, so a suite's results land in one workbook
+    private static final String RUN_ID = StringUtils.defaultIfBlank(System.getProperty(RUN_ID_PROP),
+            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
 
     private static final String DEFAULT_MATRIX = "assistant/AssistantAuditMatrix.xlsx";
     private static final int DEFAULT_RESPONSE_TIMEOUT_SECONDS = 180;
@@ -176,15 +184,20 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     @Test
     public void testAuditMatrix() throws IOException
     {
-        String runId = StringUtils.defaultIfBlank(System.getProperty(RUN_ID_PROP),
-                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
         int repeats = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(REPEATS_PROP), "1"));
-        File input = getMatrixFile();
-        File output = FileUtil.appendName(ArtifactCollector.ensureDumpDir(getClass().getSimpleName()), "AssistantAudit-" + runId + ".xlsx");
+        String workbookName = "AssistantAudit-" + RUN_ID + ".xlsx";
+        File output = FileUtil.appendName(TestProperties.getDumpDir(), workbookName);
+        // An earlier test in this run already copied the matrix and added its results
+        File input = output.exists() ? output : getMatrixFile();
 
         AuditMatrix matrix = new AuditMatrix(input, output);
+        String casesPerSheet = System.getProperty(CASES_PER_SHEET_PROP);
+        int limit = StringUtils.isBlank(casesPerSheet) ? Integer.MAX_VALUE : Integer.parseInt(casesPerSheet.trim());
+        Map<String, Integer> sheetCounts = new HashMap<>();
         List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
-                .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier())).toList();
+                .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier()))
+                .filter(c -> sheetCounts.merge(c.sheet(), 1, Integer::sum) <= limit)
+                .toList();
         log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, input, _model));
 
         int errors = 0;
@@ -194,8 +207,8 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             {
                 for (int repeat = 1; repeat <= repeats; repeat++)
                 {
-                    AuditResult result = runCase(auditCase, runId, repeat);
-                    matrix.addResult(result);
+                    AuditResult result = runCase(auditCase, repeat);
+                    matrix.addResult(auditCase, result);
                     if (result.error() != null || result.errorResponse())
                         errors++;
                 }
@@ -206,7 +219,11 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             if (output.exists())
             {
                 log("Wrote assistant responses to " + output);
-                getArtifactCollector().publishArtifact(output);
+                // The agent archives published files asynchronously, so publish a copy later tests won't change.
+                // Each test publishes under the same name, so the last copy, with every test's results, wins.
+                File snapshot = FileUtil.appendName(ArtifactCollector.ensureDumpDir(getClass().getSimpleName()), workbookName);
+                FileUtils.copyFile(output, snapshot);
+                getArtifactCollector().publishArtifact(snapshot);
             }
         }
 
@@ -215,7 +232,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         assertTrue("Every conversation failed. See the Error and Error response columns of " + output, errors < total);
     }
 
-    private AuditResult runCase(AuditCase auditCase, String runId, int repeat)
+    private AuditResult runCase(AuditCase auditCase, int repeat)
     {
         log("Case %s from '%s' (repeat %d): %s".formatted(auditCase.testId(), auditCase.sheet(), repeat, auditCase.prompt()));
         int timeoutMs = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(RESPONSE_TIMEOUT_PROP),
@@ -289,7 +306,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             }
         }
 
-        return new AuditResult(runId, BUILD_URL, LocalDateTime.now(), _model,
+        return new AuditResult(RUN_ID, BUILD_URL, LocalDateTime.now(), _model,
                 auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? SITE_ADMIN : auditCase.role(),
                 startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
                 errorResponse, new ArrayList<>(links), elapsedSeconds, error, extras);

@@ -29,6 +29,7 @@ import org.apache.poi.ss.usermodel.Hyperlink;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.jetbrains.annotations.NotNull;
@@ -51,14 +52,19 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * An assistant audit workbook: cases come from the named "Tests - ..." sheets, and each result is appended to a copy's
- * "Results" sheet. Columns are found by header name, so a matrix may reorder them or carry extra columns for reviewers.
+ * "Results - ..." sheet for the case's tab, made from the "Results" template if missing. Columns are found by header
+ * name, so a matrix may reorder them or carry extra columns for reviewers.
  */
 public class AuditMatrix
 {
     public static final String RESULTS_SHEET = "Results";
+    private static final String TESTS_PREFIX = "Tests";
+    private static final Pattern SHEET_REFERENCE = Pattern.compile("'((?:[^']|'')+)'!");
 
     public static final String COL_TEST_ID = "Test ID";
     public static final String COL_PROMPT = "Prompt";
@@ -75,12 +81,9 @@ public class AuditMatrix
     private final File _output;
     private final DataFormatter _formatter = new DataFormatter();
     private final FormulaEvaluator _evaluator;
-    private final Sheet _results;
-    private final Map<String, Integer> _resultColumns;
-    private final CellStyle _headerStyle;
+    private final Map<String, ResultsSheet> _results = new LinkedHashMap<>();
     private final CellStyle _dateStyle;
     private final CellStyle _linkStyle;
-    private int _nextResultRow;
 
     public AuditMatrix(File input, File output) throws IOException
     {
@@ -93,12 +96,18 @@ public class AuditMatrix
         // Cached values of copied formulas (e.g. a Severity lookup by Test ID) are stale until recalculated
         _workbook.setForceFormulaRecalculation(true);
 
-        Sheet results = _workbook.getSheet(RESULTS_SHEET);
-        _results = results != null ? results : _workbook.createSheet(RESULTS_SHEET);
-        Row header = _results.getRow(0) != null ? _results.getRow(0) : _results.createRow(0);
-        _headerStyle = header.getLastCellNum() > 0 ? header.getCell(header.getFirstCellNum()).getCellStyle() : null;
-        _resultColumns = readHeader(header);
-        RESULT_COLUMNS.forEach(this::getResultColumn);
+        List<String> testSheets = new ArrayList<>();
+        _workbook.forEach(sheet -> {
+            if (sheet.getSheetName().startsWith(TESTS_PREFIX))
+                testSheets.add(sheet.getSheetName());
+        });
+        for (String testSheet : testSheets)
+            _results.put(testSheet, new ResultsSheet(getOrCreateResultsSheet(testSheet)));
+        // Every tab has its own results now, so the template would only be an empty extra tab
+        int template = _workbook.getSheetIndex(RESULTS_SHEET);
+        if (template >= 0)
+            _workbook.removeSheetAt(template);
+
         _dateStyle = _workbook.createCellStyle();
         _dateStyle.setDataFormat(_workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
         Font linkFont = _workbook.createFont();
@@ -106,7 +115,57 @@ public class AuditMatrix
         linkFont.setColor(IndexedColors.BLUE.getIndex());
         _linkStyle = _workbook.createCellStyle();
         _linkStyle.setFont(linkFont);
-        _nextResultRow = findFirstEmptyResultRow();
+    }
+
+    /**
+     * @return "Results - Apps" for "Tests - Apps"
+     */
+    static String getResultsSheetName(String testSheet)
+    {
+        String suffix = StringUtils.stripStart(testSheet.substring(TESTS_PREFIX.length()), " -");
+        return WorkbookUtil.createSafeSheetName(suffix.isEmpty() ? RESULTS_SHEET : RESULTS_SHEET + " - " + suffix);
+    }
+
+    private static boolean referencesOtherTestSheet(String formula, String testSheet)
+    {
+        Matcher matcher = SHEET_REFERENCE.matcher(formula);
+        while (matcher.find())
+        {
+            String sheet = matcher.group(1).replace("''", "'");
+            if (sheet.startsWith(TESTS_PREFIX) && !sheet.equals(testSheet))
+                return true;
+        }
+        return false;
+    }
+
+    private Sheet getOrCreateResultsSheet(String testSheet)
+    {
+        String name = getResultsSheetName(testSheet);
+        Sheet sheet = _workbook.getSheet(name);
+        if (sheet != null)
+            return sheet;
+
+        int template = _workbook.getSheetIndex(RESULTS_SHEET);
+        if (template < 0)
+            return _workbook.createSheet(name);
+
+        sheet = _workbook.cloneSheet(template);
+        _workbook.setSheetName(_workbook.getSheetIndex(sheet), name);
+        // Drop template formulas that look up another tab (e.g. a Severity lookup on 'Tests - Apps'); copyCaseColumns fills those
+        for (Row row : sheet)
+        {
+            List<Cell> cells = new ArrayList<>();
+            row.forEach(cells::add);
+            for (Cell cell : cells)
+            {
+                if (cell.getCellType() != CellType.FORMULA || !referencesOtherTestSheet(cell.getCellFormula(), testSheet))
+                    continue;
+                if (cell.isPartOfArrayFormulaGroup())
+                    sheet.removeArrayFormula(cell);
+                cell.setBlank();
+            }
+        }
+        return sheet;
     }
 
     /**
@@ -165,39 +224,42 @@ public class AuditMatrix
     }
 
     /**
-     * Appends a row to the Results sheet and saves the output workbook, so an interrupted run keeps what it collected.
+     * Appends a row to the case's Results sheet and saves the output workbook, so an interrupted run keeps what it
+     * collected. A Results column named like one of the case's columns (e.g. Severity) gets the case's value.
      */
-    public void addResult(AuditResult result) throws IOException
+    public void addResult(AuditCase auditCase, AuditResult result) throws IOException
     {
-        Row row = nextResultRow();
-        setText(row, "Run ID", result.runId());
+        ResultsSheet results = _results.get(auditCase.sheet());
+        Row row = results.nextRow();
+        results.setText(row, "Run ID", result.runId());
         if (StringUtils.isNotBlank(result.buildUrl()))
         {
-            Cell build = row.createCell(getResultColumn("Build"));
+            Cell build = row.createCell(results.getColumn("Build"));
             build.setCellValue(result.buildUrl());
             Hyperlink link = _workbook.getCreationHelper().createHyperlink(HyperlinkType.URL);
             link.setAddress(result.buildUrl());
             build.setHyperlink(link);
             build.setCellStyle(_linkStyle);
         }
-        Cell date = row.createCell(getResultColumn("Date"));
+        Cell date = row.createCell(results.getColumn("Date"));
         date.setCellValue(result.date());
         date.setCellStyle(_dateStyle);
-        setText(row, "Model", result.model());
-        setText(row, "Test ID", result.testId());
-        setText(row, "Test sheet", result.testSheet());
-        row.createCell(getResultColumn("Repeat")).setCellValue(result.repeat());
-        setText(row, "Tier", result.tier());
-        setText(row, "Role", result.role());
-        setText(row, "Start page", result.startPage());
-        setText(row, "Prompt", result.prompt());
-        setText(row, "Response", result.response());
-        setText(row, "Error response", result.errorResponse() ? "Yes" : null);
-        setText(row, "Links", String.join("\n", result.links()));
+        results.setText(row, "Model", result.model());
+        results.setText(row, "Test ID", result.testId());
+        results.setText(row, "Test sheet", result.testSheet());
+        row.createCell(results.getColumn("Repeat")).setCellValue(result.repeat());
+        results.setText(row, "Tier", result.tier());
+        results.setText(row, "Role", result.role());
+        results.setText(row, "Start page", result.startPage());
+        results.setText(row, "Prompt", result.prompt());
+        results.setText(row, "Response", result.response());
+        results.setText(row, "Error response", result.errorResponse() ? "Yes" : null);
+        results.setText(row, "Links", String.join("\n", result.links()));
         if (result.elapsedSeconds() != null)
-            row.createCell(getResultColumn("Elapsed (s)")).setCellValue(result.elapsedSeconds());
-        setText(row, "Error", result.error());
-        result.extras().forEach((column, value) -> setText(row, column, value));
+            row.createCell(results.getColumn("Elapsed (s)")).setCellValue(result.elapsedSeconds());
+        results.setText(row, "Error", result.error());
+        result.extras().forEach((column, value) -> results.setText(row, column, value));
+        results.copyCaseColumns(row, auditCase, result.extras().keySet());
         save();
     }
 
@@ -218,58 +280,97 @@ public class AuditMatrix
     }
 
     /**
-     * @return the index of the Results column with this header, adding it after the last column if missing
+     * A Results sheet and where its next row goes.
      */
-    private int getResultColumn(String name)
+    private class ResultsSheet
     {
-        return _resultColumns.computeIfAbsent(name, n -> {
-            Row header = _results.getRow(0);
-            int index = Math.max(header.getLastCellNum(), 0);
-            Cell cell = header.createCell(index);
-            cell.setCellValue(n);
-            if (_headerStyle != null)
-                cell.setCellStyle(_headerStyle);
-            return index;
-        });
-    }
+        private final Sheet _sheet;
+        private final Map<String, Integer> _columns;
+        private final @Nullable CellStyle _headerStyle;
+        private int _nextRow;
 
-    /**
-     * A results template may hold rows of formulas waiting for a Test ID, so fill those before adding rows.
-     */
-    private int findFirstEmptyResultRow()
-    {
-        for (int i = 1; i <= _results.getLastRowNum(); i++)
+        private ResultsSheet(Sheet sheet)
         {
-            Row row = _results.getRow(i);
-            if (getText(row, _resultColumns.get("Run ID")).isEmpty() && getText(row, _resultColumns.get("Test ID")).isEmpty())
-                return i;
+            _sheet = sheet;
+            Row header = sheet.getRow(0) != null ? sheet.getRow(0) : sheet.createRow(0);
+            _headerStyle = header.getLastCellNum() > 0 ? header.getCell(header.getFirstCellNum()).getCellStyle() : null;
+            _columns = readHeader(header);
+            RESULT_COLUMNS.forEach(this::getColumn);
+            _nextRow = findFirstEmptyRow();
         }
-        return Math.max(_results.getLastRowNum() + 1, 1);
-    }
 
-    private Row nextResultRow()
-    {
-        int index = _nextResultRow++;
-        Row row = _results.getRow(index);
-        if (row != null)
-            return row;
-
-        row = _results.createRow(index);
-        XSSFRow previous = (XSSFRow) _results.getRow(index - 1);
-        if (index > 1 && previous != null)
+        /**
+         * @return the index of the column with this header, adding it after the last column if missing
+         */
+        private int getColumn(String name)
         {
-            // Carry the template's formulas (e.g. Severity, Overall) down, with their references shifted to this row
-            ((XSSFRow) row).copyRowFrom(previous, new CellCopyPolicy());
-            for (Cell cell : row)
+            return _columns.computeIfAbsent(name, n -> {
+                Row header = _sheet.getRow(0);
+                int index = Math.max(header.getLastCellNum(), 0);
+                Cell cell = header.createCell(index);
+                cell.setCellValue(n);
+                if (_headerStyle != null)
+                    cell.setCellStyle(_headerStyle);
+                return index;
+            });
+        }
+
+        /**
+         * A results template may hold rows of formulas waiting for a Test ID, so fill those before adding rows.
+         */
+        private int findFirstEmptyRow()
+        {
+            for (int i = 1; i <= _sheet.getLastRowNum(); i++)
             {
-                if (cell.getCellType() != CellType.FORMULA)
+                Row row = _sheet.getRow(i);
+                if (getText(row, _columns.get("Run ID")).isEmpty() && getText(row, _columns.get("Test ID")).isEmpty())
+                    return i;
+            }
+            return Math.max(_sheet.getLastRowNum() + 1, 1);
+        }
+
+        private Row nextRow()
+        {
+            int index = _nextRow++;
+            Row row = _sheet.getRow(index);
+            if (row != null)
+                return row;
+
+            row = _sheet.createRow(index);
+            XSSFRow previous = (XSSFRow) _sheet.getRow(index - 1);
+            if (index > 1 && previous != null)
+            {
+                // Carry the template's formulas (e.g. Severity, Overall) down, with their references shifted to this row
+                ((XSSFRow) row).copyRowFrom(previous, new CellCopyPolicy());
+                for (Cell cell : row)
                 {
-                    cell.setBlank();
-                    cell.removeHyperlink();
+                    if (cell.getCellType() != CellType.FORMULA)
+                    {
+                        cell.setBlank();
+                        cell.removeHyperlink();
+                    }
                 }
             }
+            return row;
         }
-        return row;
+
+        private void setText(Row row, String column, @Nullable String value)
+        {
+            if (StringUtils.isEmpty(value))
+                return;
+            row.createCell(getColumn(column)).setCellValue(StringUtils.abbreviate(value, MAX_TEXT_LENGTH));
+        }
+
+        private void copyCaseColumns(Row row, AuditCase auditCase, Collection<String> extras)
+        {
+            _columns.forEach((name, index) -> {
+                if (RESULT_COLUMNS.contains(name) || extras.contains(name) || !auditCase.cells().containsKey(name))
+                    return;
+                Cell cell = row.getCell(index);
+                if (cell == null || cell.getCellType() == CellType.BLANK)
+                    setText(row, name, auditCase.cells().get(name));
+            });
+        }
     }
 
     private Map<String, Integer> readHeader(@Nullable Row header)
@@ -294,13 +395,6 @@ public class AuditMatrix
         if (cell == null)
             return "";
         return _formatter.formatCellValue(cell, _evaluator).trim();
-    }
-
-    private void setText(Row row, String column, @Nullable String value)
-    {
-        if (StringUtils.isEmpty(value))
-            return;
-        row.createCell(getResultColumn(column)).setCellValue(StringUtils.abbreviate(value, MAX_TEXT_LENGTH));
     }
 
     /**
