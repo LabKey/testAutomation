@@ -149,13 +149,22 @@ public class ListDeleteAuthorizationTest extends BaseWebDriverTest
         PICKLIST_OWNER.stopImpersonating();
 
         checker().verifyTrue("A picklist was deleted by its owner without access to the picklist's container",
-                DomainUtils.doesDomainExist(PROJECT_PATH, "lists", OWNED_PICKLIST.getName()));
+                listExists(PROJECT_PATH, OWNED_PICKLIST.getName()));
     }
 
     // Lists named under the deleteListDefinition confirm page's "Defined in <containerPath>:" heading
     private List<String> getListsOfferedForDeletion(String containerPath)
     {
         return getTexts(Locator.tagContainingText("div", "Defined in " + containerPath + ":").descendant(Locator.tag("a")).findElements(getDriver()));
+    }
+
+    // A private picklist is owner-only everywhere else, so a site admin can only confirm it still exists through the AllPicklists table
+    private boolean listExists(String containerPath, String listName) throws IOException, CommandException
+    {
+        SelectRowsCommand select = new SelectRowsCommand("ListManager", "AllPicklists");
+        select.setColumns(List.of("ListId"));
+        select.addFilter(new Filter("Name", listName));
+        return !select.execute(createDefaultConnection(), containerPath).getRows().isEmpty();
     }
 
     private static int getListId(Connection connection, String containerPath, String listName) throws IOException, CommandException
