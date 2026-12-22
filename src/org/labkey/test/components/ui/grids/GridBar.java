@@ -102,11 +102,6 @@ public class GridBar extends WebDriverComponent<GridBar.ElementCache>
         return elementCache().exportMenu.openFastaExport(entityNoun);
     }
 
-    public void clickExportOption(ExportType exportType)
-    {
-        elementCache().exportMenu.clickExportOption(exportType);
-    }
-
     public boolean hasExportOption(ExportType exportType)
     {
         return elementCache().exportMenu.hasExportOption(exportType);

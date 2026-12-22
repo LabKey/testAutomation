@@ -64,12 +64,6 @@ public class SequenceExportDialog extends ModalDialog
         return getWrapper().doAndWaitForDownload(readyExportButton()::click);
     }
 
-    // For exports the server rejects, where no download arrives
-    public void clickExport()
-    {
-        readyExportButton().click();
-    }
-
     // Export stays disabled until the preview of exportable records returns, and again after each option change
     private WebElement readyExportButton()
     {
