@@ -27,3 +27,4 @@ jobs:
           pr_number: ${{ github.event.pull_request.number }}
           pr_title: ${{ github.event.pull_request.title }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
+# Temporary comment for testing /external-pr
