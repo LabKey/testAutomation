@@ -102,7 +102,11 @@ public class WebDavTest extends BaseWebDriverTest
         EDITOR.create(this)
             .addPermission("Editor", getProjectName());
 
-        SITE_SETTINGS.setSetting(ALLOW_SESSION_KEYS, true);
+        // Session keys are already enabled on trial servers but attempting to enable them throws a 403
+        if (!TestProperties.isTrialServer())
+        {
+            SITE_SETTINGS.setSetting(ALLOW_SESSION_KEYS, true);
+        }
     }
 
     protected String getFirstExpectedFile()
@@ -377,7 +381,7 @@ public class WebDavTest extends BaseWebDriverTest
                 sardine.delete(fileURL);
                 break;
             }
-            catch (IOException x)
+            catch (IOException _)
             {
             }
         }
