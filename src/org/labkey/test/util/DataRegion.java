@@ -110,6 +110,15 @@ public abstract class DataRegion extends WebDriverComponent<DataRegion.ElementCa
         return elementCache().dataRegionApi;
     }
 
+    /**
+     * Wait for the async total row count, which the paging text, "Show Last", and "Show All" depend on.
+     */
+    public void waitForTotalRowCount()
+    {
+        WebDriverWrapper.waitFor(() -> !Boolean.TRUE.equals(api().executeScript("loadingTotalRows", Boolean.class)),
+                "Total row count did not load for data region '" + getDataRegionName() + "'", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
+    }
+
     @Override
     public WebDriverWrapper getWrapper()
     {
