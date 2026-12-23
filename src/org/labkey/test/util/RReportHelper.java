@@ -325,7 +325,7 @@ public class RReportHelper
 
         ConfigureReportsAndScriptsPage scripts = ConfigureReportsAndScriptsPage.beginAt(_test);
         if (!scripts.isEnginePresent(REMOTE_R_RUNNER))
-            scripts.addEngineWithDefaults(EngineType.REMOTE_R_RUNNER);
+            scripts.addEngineWithDefaults(EngineType.REMOTE_R);
         scripts.setSiteDefault(REMOTE_R_RUNNER, ConfigureReportsAndScriptsPage.EngineContext.REPORT);
     }
 
@@ -408,7 +408,7 @@ public class RReportHelper
 
         ConfigureReportsAndScriptsPage scripts = ConfigureReportsAndScriptsPage.beginAt(_test);
         if(!scripts.isEnginePresent(REMOTE_R_SERVE))
-            scripts.addEngine(EngineType.REMOTE_R, config);
+            scripts.addEngine(EngineType.RSERVE, config);
         else
             scripts.updateEngine(config);
 

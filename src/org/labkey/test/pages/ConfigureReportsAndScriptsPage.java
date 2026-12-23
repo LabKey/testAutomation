@@ -421,8 +421,8 @@ public class ConfigureReportsAndScriptsPage extends LabKeyPage
     {
         PERL("Perl"),
         JUPYTER_REPORT("Jupyter Report"), // IPYNB
-        REMOTE_R("Rserve"),
-        REMOTE_R_RUNNER("Remote R"),
+        RSERVE("Rserve"),
+        REMOTE_R("Remote R"),
         R("R"),
         EXTERNAL("External"),
         R_DOCKER("R Docker"),
