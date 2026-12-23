@@ -98,6 +98,7 @@ public class Input extends WebDriverComponent<Component<?>.ElementCache> impleme
 
     public void setWithPaste(String value)
     {
+        getWrapper().setClipboardContent(value);
         getWrapper().actionClear(getComponentElement());
         getWrapper().actionPaste(getComponentElement(), value);
         getWrapper().fireEvent(getComponentElement(), WebDriverWrapper.SeleniumEvent.change);
