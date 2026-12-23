@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.labkey.test.components.core.login.SetPasswordForm.SHORT_PASSWORD;
@@ -303,7 +304,7 @@ public class PasswordTest extends BaseWebDriverTest
             );
             signInShouldFailUiAndApi(USER, WEAK_PASSWORD, "Your password does not meet the complexity requirements; please choose a new password.");
             String strongPassword = VERY_STRONG_PASSWORD + "!";
-            changeInvalidPassword(WEAK_PASSWORD, strongPassword);
+            changeInvalidPassword(strongPassword);
 
             // Change the configuration and test expired password
             DbLoginUtils.setDbLoginConfig(adminConnection,
@@ -313,7 +314,7 @@ public class PasswordTest extends BaseWebDriverTest
             // Wait six seconds for expiration
             sleep(6000);
             signInShouldFailUiAndApi(USER, strongPassword, "Your password has expired; please choose a new password.");
-            changeInvalidPassword(strongPassword, VERY_STRONG_PASSWORD + "@");
+            changeInvalidPassword(VERY_STRONG_PASSWORD + "@");
         }
         finally
         {
@@ -351,10 +352,10 @@ public class PasswordTest extends BaseWebDriverTest
     }
 
     @LogMethod
-    private void changeInvalidPassword(String oldPassword, String newPassword)
+    private void changeInvalidPassword(String newPassword)
     {
+        assertFalse("A forced change shouldn't ask for the old password", isElementPresent(Locator.id("oldPassword")));
         new SetPasswordForm(getDriver())
-            .setOldPassword(oldPassword)
             .setNewPassword(newPassword)
             .clickSubmit();
         signOut();
