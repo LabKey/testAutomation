@@ -31,8 +31,16 @@
 <%@ page import="org.labkey.dumbster.view.MailPage" %>
 <%@ page import="java.util.Iterator" %>
 <%@ page import="java.util.Map" %>
-<%@ page import="static org.labkey.api.util.DOM.Attribute.*" %>
-<%@ page import="static org.labkey.api.util.DOM.*" %>
+<%@ page import="static org.labkey.api.util.DOM.A" %>
+<%@ page import="static org.labkey.api.util.DOM.Attribute.href" %>
+<%@ page import="static org.labkey.api.util.DOM.Attribute.target" %>
+<%@ page import="static org.labkey.api.util.DOM.DIV" %>
+<%@ page import="static org.labkey.api.util.DOM.LK.errorClass" %>
+<%@ page import="static org.labkey.api.util.DOM.SPAN" %>
+<%@ page import="static org.labkey.api.util.DOM.TD" %>
+<%@ page import="static org.labkey.api.util.DOM.at" %>
+<%@ page import="static org.labkey.api.util.DOM.cl" %>
+<%@ page import="static org.labkey.api.util.DOM.createHtml" %>
 <%@ page extends="org.labkey.api.jsp.JspBase" %>
 <%@ taglib prefix="labkey" uri="http://www.labkey.org/taglib" %>
 <%!
@@ -181,12 +189,12 @@ function toggleRecorder(checkbox)
                 }
                 else
                 {
-                    body = createHtml(DIV(cl("labkey-error"), "No message body"));
+                    body = createHtml(DIV(errorClass(), "No message body"));
                 }
             }
             catch (MessagingException e)
             {
-                body = createHtml(DIV(cl("labkey-error"), "Error parsing email: " + e.getMessage()));
+                body = createHtml(DIV(errorClass(), "Error parsing email: " + e.getMessage()));
             }
 %>
             <td><%=h(m.getHeaderValue("To"))%></td>
@@ -201,7 +209,8 @@ function toggleRecorder(checkbox)
             <td><a id="<%=h(idSubject)%>"><%=h(m.getHeaderValue("Subject"))%></a>
                 <div id="email_body_<%=rowIndex%>" style="display: none;"><hr><%=body%></div></td>
             <td><a id="<%=h(idHeaders)%>">View headers</a>
-                <div id="email_headers_<%=rowIndex%>" style="display: none;"><hr><%=headers%></div></td>
+                <div id="email_headers_<%=rowIndex%>" style="display: none;"><hr><%=headers%></div></td><%
+            // The three "errors" highlighted below are false positives. IntelliJ is resolving the wrong at() method. %>
             <%=hasHtml ? createHtml(TD(A(at(href, DumbsterController.getViewMessageURL(c, rowIndex - 1, "html")).at(target, "_messageHtml"), "HTML"))) : createHtml(TD(SPAN(cl("text-muted"), "HTML")))%>
             <%=hasText ? createHtml(TD(A(at(href, DumbsterController.getViewMessageURL(c, rowIndex - 1, "text")).at(target, "_messageText"), "Text"))) : createHtml(TD(SPAN(cl("text-muted"), "Text")))%>
             <%=createHtml(TD(A(at(href, DumbsterController.getViewMessageURL(c, rowIndex - 1, "raw")).at(target, "_messageText"), "Raw")))%>
