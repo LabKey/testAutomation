@@ -39,6 +39,7 @@ public class DataClassDefinition extends DomainProps
     private String _description;
     private String _category;
     private String _materialSource;
+    private List<String> _excludedContainerIds;
     private List<FieldDefinition> _fields = new ArrayList<>();
 
     public DataClassDefinition(String name)
@@ -98,6 +99,18 @@ public class DataClassDefinition extends DomainProps
     public DataClassDefinition setMaterialSource(String materialSource)
     {
         _materialSource = materialSource;
+        return this;
+    }
+
+    public List<String> getExcludedContainerIds()
+    {
+        return _excludedContainerIds;
+    }
+
+    /** @param excludedContainerIds folders that exclude this data class from their data types */
+    public DataClassDefinition setExcludedContainerIds(List<String> excludedContainerIds)
+    {
+        _excludedContainerIds = excludedContainerIds;
         return this;
     }
 
@@ -163,6 +176,10 @@ public class DataClassDefinition extends DomainProps
         if (getMaterialSource() != null)
         {
             options.put("sampleSet", getMaterialSource());
+        }
+        if (getExcludedContainerIds() != null)
+        {
+            options.put("excludedContainerIds", getExcludedContainerIds());
         }
         return options;
     }
