@@ -170,6 +170,18 @@ public abstract class WebElementUtils
     }
 
     /**
+     * Gets a CSS color in the same format for all browsers. For opaque colors, Chrome returns {@code rgba(r, g, b, 1)}
+     * and Firefox returns {@code rgb(r, g, b)}.
+     * @param element element to inspect
+     * @param propertyName CSS color property, such as {@code "background-color"}
+     * @return opaque colors as {@code "rgb(r, g, b)"}; any other value is returned as the browser reports it
+     */
+    public static String getCssColor(WebElement element, String propertyName)
+    {
+        return element.getCssValue(propertyName).replaceFirst("^rgba\\((.*), 1\\)$", "rgb($1)");
+    }
+
+    /**
      * Gets the visible text of each element in a list. Elements that are stale or missing return {@code null}.
      * @param elements list of elements to inspect
      * @return list of visible text values, with {@code null} for any unavailable element

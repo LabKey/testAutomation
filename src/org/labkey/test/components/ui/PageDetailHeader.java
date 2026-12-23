@@ -16,6 +16,7 @@
 package org.labkey.test.components.ui;
 
 import org.labkey.test.Locator;
+import org.labkey.test.util.selenium.WebElementUtils;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 
@@ -39,7 +40,7 @@ public class PageDetailHeader extends AppPageHeader
     @Override
     public String getLabelColor()
     {
-        return tryMapElement(elementCache().colorIcon, el -> el.getCssValue("background-color"));
+        return tryMapElement(elementCache().colorIcon, el -> WebElementUtils.getCssColor(el, "background-color"));
     }
 
     /**
@@ -51,7 +52,7 @@ public class PageDetailHeader extends AppPageHeader
     @Override
     public String getSampleColor()
     {
-        return tryMapElement(elementCache().sampleColorIcon, el -> el.getCssValue("background-color"));
+        return tryMapElement(elementCache().sampleColorIcon, el -> WebElementUtils.getCssColor(el, "background-color"));
     }
 
     @Override

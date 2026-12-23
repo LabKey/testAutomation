@@ -70,6 +70,7 @@ import org.labkey.test.util.TestDataGenerator;
 import org.labkey.test.util.TestUser;
 import org.labkey.test.util.data.TestDataUtils;
 import org.labkey.test.util.exp.SampleTypeAPIHelper;
+import org.labkey.test.util.selenium.WebElementUtils;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -467,13 +468,13 @@ public class SampleTypeTest extends BaseWebDriverTest
         var notMeCell = Locator.tag("td").withChild(Locator.tagWithText("a", USER_FOR_FILTERTEST.getUserDisplayName()))
                 .findElement(getDriver());
         assertEquals("expect custom format for me filter",
-                "rgb(244, 78, 59)", meCell.getCssValue("background-color"));
+                "rgb(244, 78, 59)", WebElementUtils.getCssColor(meCell, "background-color"));
         mouseOver(meCell);
         WebElement helpDivBody = shortWait().until(ExpectedConditions.visibilityOfElementLocated(Locator.id("helpDivBody")));
         assertEquals("expect custom format popup for me filter",
                 "Formatting applied because column = ~me~.", helpDivBody.getText());
         assertNotEquals("expect cell for other user not to get custom format",
-                "rgb(244, 78, 59)", notMeCell.getCssValue("background-color"));
+                "rgb(244, 78, 59)", WebElementUtils.getCssColor(notMeCell, "background-color"));
     }
 
     @Test
