@@ -22,6 +22,7 @@ import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.Color;
 
 import java.util.Collections;
 import java.util.List;
@@ -174,11 +175,11 @@ public abstract class WebElementUtils
      * and Firefox returns {@code rgb(r, g, b)}.
      * @param element element to inspect
      * @param propertyName CSS color property, such as {@code "background-color"}
-     * @return opaque colors as {@code "rgb(r, g, b)"}; any other value is returned as the browser reports it
+     * @return color as {@code "rgb(r, g, b)"}; any transparency is dropped
      */
     public static String getCssColor(WebElement element, String propertyName)
     {
-        return element.getCssValue(propertyName).replaceFirst("^rgba\\((.*), 1\\)$", "rgb($1)");
+        return Color.fromString(element.getCssValue(propertyName)).asRgb();
     }
 
     /**

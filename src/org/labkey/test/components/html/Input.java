@@ -20,8 +20,11 @@ import org.labkey.test.Locator;
 import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.components.Component;
 import org.labkey.test.components.WebDriverComponent;
+import org.labkey.test.util.selenium.WebDriverUtils;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Actions;
 
 import java.util.Arrays;
 
@@ -98,10 +101,18 @@ public class Input extends WebDriverComponent<Component<?>.ElementCache> impleme
 
     public void setWithPaste(String value)
     {
-        // First clipboard use can steal browser focus; do it before clearing so the input doesn't reset before the paste
+        Keys cmdKey = WebDriverUtils.MODIFIER_KEY;
         getWrapper().setClipboardContent(value);
-        getWrapper().actionClear(getComponentElement());
-        getWrapper().actionPaste(getComponentElement(), value);
+        getWrapper().scrollIntoView(getComponentElement());
+        // Paste over the selection; some inputs reset to a default value if cleared first
+        new Actions(getDriver())
+            .keyDown(cmdKey)
+            .sendKeys(getComponentElement(), "a")       // select all
+            .keyUp(cmdKey)
+            .keyDown(cmdKey)
+            .sendKeys(getComponentElement(), "v")       // paste the contents of the clipboard into the input
+            .keyUp(cmdKey)
+            .perform();
         getWrapper().fireEvent(getComponentElement(), WebDriverWrapper.SeleniumEvent.change);
     }
 
