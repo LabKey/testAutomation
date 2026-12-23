@@ -114,7 +114,6 @@ public class WebTestHelper
     public static final int MAX_LEAK_LIMIT = 0;
     public static final int GC_ATTEMPT_LIMIT = 6;
     private static final Map<String, Map<String, Cookie>> savedCookies = new HashMap<>();
-    private static final Map<String, String> savedSessionKeys = new HashMap<>();
     private static final Map<String, String> savedApiKeys = new HashMap<>();
     private static final Set<String> deletedApiKeys = new HashSet<>();
 
@@ -135,16 +134,19 @@ public class WebTestHelper
         return savedCookies.getOrDefault(user, Collections.emptyMap());
     }
 
-    public static String getSessionKey(String user)
+    public static String createSessionKey(String user)
     {
-        Cookie sessionCookie = getCookies(user).get(Connection.JSESSIONID);
-        if (sessionCookie == null)
+        if (getCookies(user).isEmpty())
         {
             throw new IllegalStateException("No saved session for user: " + user);
         }
-        String sessionId = sessionCookie.getValue();
 
-        return savedSessionKeys.computeIfAbsent(sessionId, k -> createApiKey(getRemoteApiConnection(user, true), "session", null));
+        return createSessionKey(getRemoteApiConnection(user, true));
+    }
+
+    public static String createSessionKey(Connection connection)
+    {
+        return createApiKey(connection, "session", null);
     }
 
     public static String createApiKey(Connection connection)
