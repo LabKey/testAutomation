@@ -141,7 +141,7 @@ public class TroubleshooterRoleTest extends BaseWebDriverTest
         log("Verify \"Group and role\" audit event table is viewable");
         ShowAuditLogPage auditLogPage = showAdminPage.clickAuditLog();
         auditLogPage.selectView("Group and role events");
-        assertTextNotPresent("You do not have permission to see this data.");
+        assertTextNotPresent("You do not have permission to see this data");
         DataRegionTable logTable = auditLogPage.getLogTable();
         assertTrue(logTable.getDataRowCount() > 0);
     }
