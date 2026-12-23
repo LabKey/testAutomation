@@ -98,6 +98,7 @@ public class Input extends WebDriverComponent<Component<?>.ElementCache> impleme
 
     public void setWithPaste(String value)
     {
+        // First clipboard use can steal browser focus; do it before clearing so the input doesn't reset before the paste
         getWrapper().setClipboardContent(value);
         getWrapper().actionClear(getComponentElement());
         getWrapper().actionPaste(getComponentElement(), value);
