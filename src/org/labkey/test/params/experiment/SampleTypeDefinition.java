@@ -45,6 +45,7 @@ public class SampleTypeDefinition extends DomainProps
     private Map<String, String> _parentAliases = new HashMap<>();
     // Indicates which parent aliases reference 'exp.dataInputs' instead of 'exp.materialInputs'
     private final Set<String> _dataParentAliases = new HashSet<>();
+    private final Set<String> _requiredParentAliases = new HashSet<>();
 
     // Currently, these values are only used by the SampleManager module.
     private InventoryMetricUnit _inventoryMetricUnit;
@@ -199,6 +200,7 @@ public class SampleTypeDefinition extends DomainProps
     {
         _parentAliases = new HashMap<>(parentAliases);
         _dataParentAliases.clear();
+        _requiredParentAliases.clear();
         return this;
     }
 
@@ -209,6 +211,7 @@ public class SampleTypeDefinition extends DomainProps
     {
         _parentAliases.put(columnName, dataClassName);
         _dataParentAliases.add(columnName);
+        _requiredParentAliases.remove(columnName);
         return this;
     }
 
@@ -217,8 +220,21 @@ public class SampleTypeDefinition extends DomainProps
      */
     public SampleTypeDefinition addParentAlias(@NotNull String columnName, String sampleTypeName)
     {
+        return addParentAlias(columnName, sampleTypeName, false);
+    }
+
+    /**
+     * Add an import alias referencing the specified Sample Type ('exp.materialInputs')
+     * @param required whether every sample must have a parent of the specified type
+     */
+    public SampleTypeDefinition addParentAlias(@NotNull String columnName, String sampleTypeName, boolean required)
+    {
         _parentAliases.put(columnName, sampleTypeName);
         _dataParentAliases.remove(columnName);
+        if (required)
+            _requiredParentAliases.add(columnName);
+        else
+            _requiredParentAliases.remove(columnName);
         return this;
     }
 
@@ -270,7 +286,7 @@ public class SampleTypeDefinition extends DomainProps
         options.put("nameExpression", getNameExpression());
         if (!getParentAliases().isEmpty())
         {
-            Map<String, String> importAliases = new HashMap<>();
+            Map<String, Object> importAliases = new HashMap<>();
             for (String columnName : getParentAliases().keySet())
             {
                 String aliasTarget = getParentAliases().get(columnName);
@@ -280,7 +296,10 @@ public class SampleTypeDefinition extends DomainProps
                 }
                 String inputPrefix = _dataParentAliases.contains(columnName) ? "dataInputs/" : "materialInputs/";
                 String aliasTable = inputPrefix + aliasTarget;
-                importAliases.put(columnName, aliasTable);
+                if (_requiredParentAliases.contains(columnName))
+                    importAliases.put(columnName, Map.of("inputType", aliasTable, "required", true));
+                else
+                    importAliases.put(columnName, aliasTable);
             }
             options.put("importAliases", importAliases);
         }
