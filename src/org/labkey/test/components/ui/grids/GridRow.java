@@ -27,6 +27,7 @@ import org.labkey.test.params.FieldKey;
 import org.labkey.test.util.LogMethod;
 import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.TestLogger;
+import org.labkey.test.util.selenium.WebElementUtils;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -134,7 +135,7 @@ public class GridRow extends WebDriverComponent<GridRow.ElementCache>
     {
         WebElement icon = Locator.tagWithClassContaining("i", "color-icon__circle")
                 .findElementOrNull(getCell(columnIdentifier));
-        return icon == null ? "" : icon.getCssValue("background-color");
+        return icon == null ? "" : WebElementUtils.getCssColor(icon, "background-color");
     }
 
     /**
