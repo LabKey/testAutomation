@@ -152,6 +152,31 @@ public class ListVisibilityAuthorizationTest extends BaseWebDriverTest
                 ownerSees.contains(PRIVATE_PICKLIST));
     }
 
+    // AllPicklists is the site-admin-only cleanup surface: it names the owner so an orphaned picklist can be found and deleted
+    @Test
+    public void testAllPicklistsIsSiteAdminOnly() throws Exception
+    {
+        SelectRowsCommand select = new SelectRowsCommand("ListManager", "AllPicklists");
+        select.setColumns(List.of("Name", "CreatedBy"));
+        select.addFilter(new Filter("Name", PRIVATE_PICKLIST));
+
+        List<Map<String, Object>> adminRows = select.execute(createDefaultConnection(), PROJECT_PATH).getRows();
+        checker().verifyEquals("A site admin should see another user's private picklist in AllPicklists", 1, adminRows.size());
+        if (!adminRows.isEmpty())
+            checker().verifyEquals("AllPicklists should name the picklist's owner",
+                    OWNER.getUserId().intValue(), ((Number) adminRows.getFirst().get("CreatedBy")).intValue());
+
+        try
+        {
+            select.execute(READER.getUserConnection(), PROJECT_PATH);
+            checker().error("A non-site-admin queried the AllPicklists table");
+        }
+        catch (CommandException e)
+        {
+            checker().verifyEquals("AllPicklists must not exist for a non-site-admin", 404, e.getStatusCode());
+        }
+    }
+
     // A 403 here would confirm the picklist exists; these must be indistinguishable from a list that isn't there
     @Test
     public void testPrivatePicklistViewsReportNotFound() throws Exception
