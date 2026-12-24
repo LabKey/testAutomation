@@ -737,7 +737,7 @@ public class FlowTest extends BaseFlowTest
         waitForText("Import Analysis: Confirm");
         clickButton("Finish");
         new PipelineStatusDetailsPage(getDriver()).waitForComplete();
-        waitForElement(Locator.tagWithClass("div", "alert alert-warning").containing("Ignoring filter/sort"), defaultWaitForPage);
+        waitForElement(Locator.tagWithClass("div", "alert-warning").containing("Ignoring filter/sort"), defaultWaitForPage);
         DataRegionTable query = new DataRegionTable("query", getDriver());
         List<String> names = query.getColumnDataAsText("Name");
         assertEquals("Wrong name for data row", Arrays.asList("88436.fcs-050112-8ColorQualitative-ET"), names);
