@@ -90,6 +90,12 @@ public class ManageAssayQCStatesPage extends LabKeyPage<ManageAssayQCStatesPage.
         return getSelectedOptionText(elementCache().defaultQCState);
     }
 
+    public ManageAssayQCStatesPage setBlankQCStatePublic(boolean isPublic)
+    {
+        setCheckbox(elementCache().blankQCStatePublic, isPublic);
+        return this;
+    }
+
     public ManageAssayQCStatesPage setRequireCommentOnQCStateChange(boolean requireComment)
     {
         selectOptionByText(elementCache().requireCommentOnQCStateChange, requireComment ? "Yes" : "No");
@@ -123,5 +129,6 @@ public class ManageAssayQCStatesPage extends LabKeyPage<ManageAssayQCStatesPage.
                 .findWhenNeeded(this).withTimeout(WAIT_FOR_JAVASCRIPT);
         Locator.XPathLocator defaultQCState = Locator.name("defaultQCState");
         Locator.XPathLocator requireCommentOnQCStateChange = Locator.name("requireCommentOnQCStateChange");
+        Locator.XPathLocator blankQCStatePublic = Locator.checkboxByName("blankQCStatePublic");
     }
 }

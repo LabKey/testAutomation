@@ -23,6 +23,7 @@ import org.junit.experimental.categories.Category;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestFileUtils;
+import org.labkey.test.WebTestHelper;
 import org.labkey.test.categories.Daily;
 import org.labkey.test.categories.Hosting;
 import org.labkey.test.components.ColumnChartComponent;
@@ -505,6 +506,34 @@ public class ColumnChartTest extends BaseWebDriverTest
         validateSavedViewColumnCharts(columnChartProps);
     }
 
+    // A multi-valued column must load its chart's scripts itself, so this query has no other column that offers a chart
+    @Test
+    public void validateMultiValuedColumnChart()
+    {
+        final String QUERY_NAME = "LanguagesByPregnancy";
+        final String COL_NAME = "Languages";
+        final String SAVED_VIEW = "MultiValuedChartView";
+
+        log("Create a query whose only column is a GROUP_CONCAT, which renders as a multi-valued column.");
+        createQuery(getProjectName(), QUERY_NAME, "study",
+                "SELECT GROUP_CONCAT(DISTINCT " + LANGUAGE_COLUMN_NAME + ") AS " + COL_NAME + " FROM \"" + DATA_SOURCE_1 + "\" GROUP BY " + PREGNANCY_COLUMN_NAME,
+                null, false);
+
+        log("Create a bar chart on the multi-valued column and save the view.");
+        beginAt(WebTestHelper.buildURL("query", getProjectName(), "executeQuery", Map.of("schemaName", "study", "query.queryName", QUERY_NAME)));
+        DataRegionTable dataRegionTable = new DataRegionTable("query", getDriver());
+        String title = dataRegionTable.getColumnLabels().get(dataRegionTable.getColumnIndex(COL_NAME));
+        ColumnChartRegion plotRegion = dataRegionTable.createBarChart(COL_NAME);
+        int dataPointCount = plotRegion.getColumnPlotWrapper(plotRegion.getPlots(1).getFirst()).getNumberOfDataPoints();
+        Assert.assertTrue("The bar chart has no data points.", dataPointCount > 0);
+        dataRegionTable.openCustomizeGrid().saveCustomView(SAVED_VIEW, true);
+
+        log("Validate the chart displays on navigation back to the saved view.");
+        goToProjectHome();
+        beginAt(WebTestHelper.buildURL("query", getProjectName(), "executeQuery", Map.of("schemaName", "study", "query.queryName", QUERY_NAME, "query.viewName", SAVED_VIEW)));
+        validateSavedViewColumnCharts("query", List.of(Map.of("type", ColumnChartComponent.TYPE_BAR, "title", title, "dataPointCount", String.valueOf(dataPointCount))));
+    }
+
     private void exportImportFolderViaPipeline(String newFolderName)
     {
         // export the project as individual files to the pipeline
@@ -542,7 +571,12 @@ public class ColumnChartTest extends BaseWebDriverTest
 
     private void validateSavedViewColumnCharts(List<Map<String, String>> columnChartProps)
     {
-        DataRegionTable dataRegionTable = new DataRegionTable("Dataset", getDriver());
+        validateSavedViewColumnCharts("Dataset", columnChartProps);
+    }
+
+    private void validateSavedViewColumnCharts(String regionName, List<Map<String, String>> columnChartProps)
+    {
+        DataRegionTable dataRegionTable = new DataRegionTable(regionName, getDriver());
         ColumnChartRegion plotRegion = dataRegionTable.getColumnPlotRegion();
 
         Assert.assertEquals("Number of plots after opening saved view is not as expected.", columnChartProps.size(), plotRegion.getPlots().size());
