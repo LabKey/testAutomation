@@ -231,6 +231,9 @@ public class ManageSampleStatusesPanel extends WebDriverComponent<ManageSampleSt
     public ManageSampleStatusesPanel clickSave()
     {
         elementCache().saveButton.click();
+        // The button reads "Saving..." until the statuses reload and the saved one is re-selected, undoing any selection made before then.
+        WebDriverWrapper.waitFor(() -> !Locator.tagWithText("button", "Saving...").existsIn(this),
+                "Save of the sample status did not finish.", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
         return this;
     }
 

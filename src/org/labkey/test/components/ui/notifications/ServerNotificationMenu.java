@@ -167,8 +167,11 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
      */
     public void clickMarkAll()
     {
-        expand();
-        elementCache().markAll().click();
+        getWrapper().shortWait().ignoring(StaleElementReferenceException.class).until(_ -> {
+            expand();
+            elementCache().markAll().click();
+            return true;
+        });
     }
 
     public ImportsPage clickViewAll()
@@ -306,7 +309,8 @@ public class ServerNotificationMenu extends WebDriverComponent<ServerNotificatio
         {
             return Locator.tagWithClass("h3", "navbar-menu-header")
                     .child(Locator.byClass("clickable-text"))
-                    .refindWhenNeeded(elementCache().menuContent());
+                    .refindWhenNeeded(elementCache().menuContent())
+                    .withTimeout(WebDriverWrapper.WAIT_FOR_JAVASCRIPT); // The menu re-renders as new notifications arrive.
         }
 
         public final WebElement viewAllLink()
