@@ -97,6 +97,16 @@ public class GridBar extends WebDriverComponent<GridBar.ElementCache>
         return elementCache().exportMenu.openExcelTabsModal(headerType);
     }
 
+    public SequenceExportDialog openFastaExport(String entityNoun)
+    {
+        return elementCache().exportMenu.openFastaExport(entityNoun);
+    }
+
+    public boolean hasExportOption(ExportType exportType)
+    {
+        return elementCache().exportMenu.hasExportOption(exportType);
+    }
+
     /**
      * gets the Pager for the current grid, if it exists.
      * If the grid is filtered down to an empty set or if there are no loaded rows, it will not be present
@@ -493,6 +503,7 @@ public class GridBar extends WebDriverComponent<GridBar.ElementCache>
     {
         CSV("fa-file-o", ','),
         EXCEL("fa-file-excel-o", null),
+        FASTA("fa-file-code-o", null),
         TSV("fa-file-text-o", '\t');
 
         private final String _cssClass;

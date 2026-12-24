@@ -59,6 +59,7 @@ public class ExportMenu extends WebDriverComponent<Component.ElementCache>
 
     public File exportData(GridBar.ExportType exportType)
     {
+        requireDirectDownload(exportType);
         WebElement exportButton = getExportMenuItem(exportType);
         return getWrapper().doAndWaitForDownload(exportButton::click);
     }
@@ -66,12 +67,14 @@ public class ExportMenu extends WebDriverComponent<Component.ElementCache>
 
     public File exportData(GridBar.ExportType exportType, int index)
     {
+        requireDirectDownload(exportType);
         WebElement exportButton = getExportMenuItem(exportType, index);
         return getWrapper().doAndWaitForDownload(exportButton::click);
     }
 
     public File exportData(GridBar.ExportType exportType, GridBar.ExportHeaderType headerType)
     {
+        requireDirectDownload(exportType);
         WebElement exportButton = getExportMenuItem(exportType, headerType);
         return getWrapper().doAndWaitForDownload(exportButton::click);
     }
@@ -99,6 +102,26 @@ public class ExportMenu extends WebDriverComponent<Component.ElementCache>
         exportButton.click();
 
         return new TabSelectionExportDialog(this.getDriver());
+    }
+
+    public SequenceExportDialog openFastaExport(String entityNoun)
+    {
+        getExportMenuItem(GridBar.ExportType.FASTA).click();
+        return new SequenceExportDialog(getDriver(), entityNoun);
+    }
+
+    public boolean hasExportOption(GridBar.ExportType exportType)
+    {
+        _menu.expand();
+        boolean present = !Locator.css("span.export-menu-icon").withClass(exportType.buttonCssClass()).findElements(this).isEmpty();
+        _menu.collapse();
+        return present;
+    }
+
+    private static void requireDirectDownload(GridBar.ExportType exportType)
+    {
+        if (exportType == GridBar.ExportType.FASTA)
+            throw new IllegalArgumentException("FASTA opens an options dialog instead of downloading; use openFastaExport");
     }
 
     private WebElement getExportMenuItem(GridBar.ExportType exportType)
