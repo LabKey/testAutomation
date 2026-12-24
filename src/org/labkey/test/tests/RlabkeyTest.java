@@ -91,9 +91,14 @@ public class RlabkeyTest extends BaseWebDriverTest
         init.doInit();
     }
 
+    protected boolean useRemoteRunner()
+    {
+        return false;
+    }
+
     public void doInit()
     {
-        _rReportHelper.ensureRConfig();
+        _rReportHelper.ensureRConfig(false, useRemoteRunner());
 
         _containerHelper.createProject(PROJECT_NAME, "Study");
         CreateStudyPage createStudyPage = _studyHelper.startCreateStudy();
@@ -234,7 +239,6 @@ public class RlabkeyTest extends BaseWebDriverTest
     public void testRlabkeyWebDavApi() throws Exception
     {
         Assume.assumeFalse("Skipping webdav API test on remote server.", TestProperties.isServerRemote());
-        Assume.assumeFalse("Scripts read and write server file paths, which the remote script runner can't see.", RReportHelper.isRemoteRunnerRequested());
 
         Map<String, String> scriptReplacements = new HashMap<>();
 

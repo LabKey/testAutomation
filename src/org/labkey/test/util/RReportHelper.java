@@ -218,18 +218,26 @@ public class RReportHelper
         return ensureRConfig(false);
     }
 
+    public String ensureRConfig(boolean useDocker)
+    {
+        return ensureRConfig(useDocker, false);
+    }
+
     /**
-     * Ensure that an R script engine is configured. With 'webtest.r.engine=remoteRunner', reports use the remote script
-     * runner while transform and pipeline scripts, which it can't run, keep the local engine.
+     * Ensure that an R script engine is configured for the server.
      * @param useDocker Specify whether the Dockerized R engine should be used
+     * @param useRemoteRunner Specify whether the remote HTTP script runner should be used
      * @return Server's R version (e.g. 3.4.2); or "RDocker" for dockerized R engine
      */
     @LogMethod
-    public String ensureRConfig(boolean useDocker)
+    public String ensureRConfig(boolean useDocker, boolean useRemoteRunner)
     {
         String rVersion = ensureServerRConfig(useDocker);
-        if (!useDocker && isRemoteRunnerRequested())
+        if (useDocker && useRemoteRunner)
+            throw new IllegalArgumentException("Cannot specify both docker and remote runner options");
+        if (useRemoteRunner)
             ensureRemoteRunnerConfig();
+
         return rVersion;
     }
 
