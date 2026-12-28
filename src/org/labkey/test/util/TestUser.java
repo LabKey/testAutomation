@@ -150,16 +150,18 @@ public class TestUser
         return this;
     }
 
-    public void impersonate() throws IOException, CommandException
+    public Connection impersonate() throws IOException, CommandException
     {
-        impersonate(false);
+        return impersonate(false);
     }
 
     /**
      * Impersonate the given test user.
+     *
      * @param refresh If the test is already within the App and isn't reloading the page via navigation, the LABKEY.user object will be out of sync with the newly impersonated user so a page refresh will help.
+     * @return impersonation connection
      */
-    public void impersonate(boolean refresh) throws IOException, CommandException
+    public Connection impersonate(boolean refresh) throws IOException, CommandException
     {
         log("Begin impersonating as user: " + getEmail());
         _impersonationConnection = getWrapper().createDefaultConnection();
@@ -167,6 +169,8 @@ public class TestUser
 
         if (refresh)
             getWrapper().refresh();
+
+        return _impersonationConnection;
     }
 
     public void stopImpersonating() throws IOException, CommandException

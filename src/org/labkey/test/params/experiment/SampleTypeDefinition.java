@@ -50,6 +50,8 @@ public class SampleTypeDefinition extends DomainProps
     private InventoryMetricUnit _inventoryMetricUnit;
     private String _labelColor;
     private String _aliquotNameExpression;
+    private String _category;
+    private List<String> _excludedContainerIds;
 
     public SampleTypeDefinition(String name)
     {
@@ -168,6 +170,30 @@ public class SampleTypeDefinition extends DomainProps
     public SampleTypeDefinition setAliquotNameExpression(String aliquotNameExpression)
     {
         _aliquotNameExpression = aliquotNameExpression;
+        return this;
+    }
+
+    public String getCategory()
+    {
+        return _category;
+    }
+
+    /** @param category 'media' for a media sample type in LIMS */
+    public SampleTypeDefinition setCategory(String category)
+    {
+        _category = category;
+        return this;
+    }
+
+    public List<String> getExcludedContainerIds()
+    {
+        return _excludedContainerIds;
+    }
+
+    /** @param excludedContainerIds folders that exclude this sample type from their data types */
+    public SampleTypeDefinition setExcludedContainerIds(List<String> excludedContainerIds)
+    {
+        _excludedContainerIds = excludedContainerIds;
         return this;
     }
 
@@ -304,6 +330,14 @@ public class SampleTypeDefinition extends DomainProps
         if(getAliquotNameExpression() != null)
         {
             options.put("aliquotNameExpression", getAliquotNameExpression());
+        }
+        if (getCategory() != null)
+        {
+            options.put("category", getCategory());
+        }
+        if (getExcludedContainerIds() != null)
+        {
+            options.put("excludedContainerIds", getExcludedContainerIds());
         }
         return options;
     }

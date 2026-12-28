@@ -19,6 +19,8 @@ import com.github.sardine.Sardine;
 import com.github.sardine.SardineFactory;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.labkey.remoteapi.CommandException;
+import org.labkey.remoteapi.Connection;
 import org.labkey.test.TestProperties;
 import org.labkey.test.WebTestHelper;
 import org.labkey.test.util.EscapeUtil;
@@ -26,6 +28,7 @@ import org.labkey.test.util.LogMethod;
 import org.labkey.test.util.LoggedParam;
 import org.labkey.test.util.PasswordUtil;
 import org.labkey.test.util.TestLogger;
+import org.labkey.test.util.TestUser;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +44,18 @@ public class WebDavUtils
     }
 
     /**
+     * Create a Sardine WebDav connection. Use a session key while impersonating
+     * @param user TestUser to impersonate
+     */
+    public static Sardine beginSardineImpersonating(TestUser user) throws IOException, CommandException
+    {
+        // Impersonation clears the session; impersonate before creating session key
+        Connection impersonated = user.impersonate();
+        String sessionKey = WebTestHelper.createSessionKey(impersonated);
+        return SardineFactory.begin(WebTestHelper.API_KEY, sessionKey);
+    }
+
+    /**
      * Create a Sardine WebDav connection. Use a session key
      * @param user User email
      */
@@ -48,7 +63,7 @@ public class WebDavUtils
     {
         if (TestProperties.isTrialServer())
         {
-            String sessionKey = WebTestHelper.getSessionKey(user);
+            String sessionKey = WebTestHelper.createSessionKey(user);
             return SardineFactory.begin(WebTestHelper.API_KEY, sessionKey);
         }
         else

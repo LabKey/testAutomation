@@ -33,6 +33,7 @@ import org.labkey.remoteapi.security.CreateUserResponse;
 import org.labkey.remoteapi.security.GetUsersCommand;
 import org.labkey.remoteapi.security.GetUsersResponse;
 import org.labkey.remoteapi.security.GetUsersResponse.UserInfo;
+import org.labkey.test.TestProperties;
 import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.WebTestHelper;
 import org.labkey.test.util.query.QueryApiHelper;
@@ -257,6 +258,11 @@ public class APIUserHelper extends AbstractUserHelper
     @Override
     public String setInitialPassword(int userId)
     {
+        if (TestProperties.isTrialServer())
+        {
+            throw new IllegalStateException("Password authentication is disabled on trial servers.");
+        }
+
         String verification;
 
         try

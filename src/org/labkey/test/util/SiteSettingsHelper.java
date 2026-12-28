@@ -36,6 +36,10 @@ import java.util.function.Supplier;
  */
 public class SiteSettingsHelper
 {
+    public static final String ALLOW_API_KEYS = "allowApiKeys";
+    public static final String API_KEY_EXPIRATION_SECONDS = "apiKeyExpirationSeconds";
+    public static final String ALLOW_SESSION_KEYS = "allowSessionKeys";
+
     private final Supplier<Connection> _connectionSupplier;
     private final Map<String, Object> _originalValues = new LinkedHashMap<>();
 
