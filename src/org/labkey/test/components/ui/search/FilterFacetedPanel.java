@@ -123,7 +123,7 @@ public class FilterFacetedPanel extends WebDriverComponent<FilterFacetedPanel.El
         List<WebElement> checkBoxes = elementCache().checkboxLabelLoc.findElements(this);
 
         if (StringUtils.isEmpty(filterStr))
-            elementCache().filterInput.set("");
+            getWrapper().actionClear(elementCache().filterInput.getComponentElement());
         else
             elementCache().filterInput.setWithPaste(filterStr);
 
