@@ -3679,7 +3679,7 @@ public abstract class WebDriverWrapper implements WrapsDriver
         }
     }
 
-    protected void setClipboardContent(String text)
+    public void setClipboardContent(String text)
     {
         setClipboardContent(text, false);
     }

@@ -20,6 +20,7 @@ import org.labkey.test.WebDriverWrapper;
 import org.labkey.test.components.Component;
 import org.labkey.test.components.WebDriverComponent;
 import org.labkey.test.params.FieldKey;
+import org.labkey.test.util.selenium.WebElementUtils;
 import org.openqa.selenium.By;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.StaleElementReferenceException;
@@ -163,7 +164,7 @@ public class DetailTable extends WebDriverComponent<DetailTable.ElementCache>
     {
         WebElement icon = Locator.tagWithClassContaining("i", "color-icon__circle")
                 .findElementOrNull(getField(fieldLabel));
-        return icon == null ? "" : icon.getCssValue("background-color");
+        return icon == null ? "" : WebElementUtils.getCssColor(icon, "background-color");
     }
 
     /**
