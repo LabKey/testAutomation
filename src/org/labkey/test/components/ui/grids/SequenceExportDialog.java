@@ -25,18 +25,20 @@ public class SequenceExportDialog extends ModalDialog
 
     public SequenceExportDialog setFileLayout(FileLayout fileLayout)
     {
+        waitForRecordCheck();
         radio(FileLayout.NAME, fileLayout.getValue()).check();
         return this;
     }
 
-    public boolean isSequenceTypeVisible()
+    public boolean isEnabled(SequenceType sequenceType)
     {
-        return hasRadioGroup(SequenceType.NAME);
+        return radio(SequenceType.NAME, sequenceType.getValue()).getComponentElement().isEnabled();
     }
 
-    public boolean isFileLayoutVisible()
+    public boolean isEnabled(FileLayout fileLayout)
     {
-        return hasRadioGroup(FileLayout.NAME);
+        waitForRecordCheck();
+        return radio(FileLayout.NAME, fileLayout.getValue()).getComponentElement().isEnabled();
     }
 
     public boolean isSelected(SequenceType sequenceType)
@@ -47,11 +49,6 @@ public class SequenceExportDialog extends ModalDialog
     public boolean isSelected(FileLayout fileLayout)
     {
         return radio(FileLayout.NAME, fileLayout.getValue()).isChecked();
-    }
-
-    public String getInfoText()
-    {
-        return elementCache().infoAlert.getText();
     }
 
     public String getExportButtonText()
@@ -82,9 +79,11 @@ public class SequenceExportDialog extends ModalDialog
         return RadioButton.finder().withNameAndValue(name, value).find(getComponentElement());
     }
 
-    private boolean hasRadioGroup(String name)
+    // Separate files stays disabled until the check shows more than one exportable record
+    private void waitForRecordCheck()
     {
-        return !Locator.tagWithAttribute("input", "name", name).findElements(getComponentElement()).isEmpty();
+        WebDriverWrapper.waitFor(() -> Locator.tagWithAttribute("div", "role", "status").findElements(getComponentElement()).isEmpty(),
+                "Record check did not finish", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
     }
 
     @Override
@@ -102,7 +101,6 @@ public class SequenceExportDialog extends ModalDialog
     protected class ElementCache extends ModalDialog.ElementCache
     {
         final WebElement exportButton = Locator.tagWithClass("button", "btn-success").findWhenNeeded(getComponentElement());
-        final WebElement infoAlert = Locator.tagWithClass("div", "alert-info").findWhenNeeded(getComponentElement());
     }
 
     public enum SequenceType
