@@ -108,9 +108,7 @@ public class Input extends WebDriverComponent<Component<?>.ElementCache> impleme
         new Actions(getDriver())
             .keyDown(cmdKey)
             .sendKeys(getComponentElement(), "a")       // select all
-            .keyUp(cmdKey)
-            .keyDown(cmdKey)
-            .sendKeys(getComponentElement(), "v")       // paste the contents of the clipboard into the input
+            .sendKeys("v")                              // paste the contents of the clipboard into the input
             .keyUp(cmdKey)
             .perform();
         getWrapper().fireEvent(getComponentElement(), WebDriverWrapper.SeleniumEvent.change);
