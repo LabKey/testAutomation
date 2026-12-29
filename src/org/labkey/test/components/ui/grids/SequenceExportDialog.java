@@ -86,6 +86,14 @@ public class SequenceExportDialog extends ModalDialog
                 "Record check did not finish", WebDriverWrapper.WAIT_FOR_JAVASCRIPT);
     }
 
+    // The record check can outlast the wait ModalDialog allows for spinners
+    @Override
+    protected void waitForReady()
+    {
+        waitForRecordCheck();
+        super.waitForReady();
+    }
+
     @Override
     protected ElementCache elementCache()
     {
