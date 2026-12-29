@@ -83,6 +83,7 @@ public class PagingWidget extends WebDriverComponent<PagingWidget.ElementCache>
 
     public PagingWidget clickGoToLast()
     {
+        getDataRegionTable().waitForTotalRowCount();
         getDataRegionTable().doAndWaitForUpdate(() ->
                 elementCache().paginationMenu.clickSubMenu(false,  "Show last"));
         return this;
@@ -90,6 +91,7 @@ public class PagingWidget extends WebDriverComponent<PagingWidget.ElementCache>
 
     public PagingWidget clickShowAll()
     {
+        getDataRegionTable().waitForTotalRowCount();
         getDataRegionTable().doAndWaitForUpdate(() ->
                 elementCache().paginationMenu.clickSubMenu(false,  "Show all"));
         return this;
@@ -116,6 +118,7 @@ public class PagingWidget extends WebDriverComponent<PagingWidget.ElementCache>
 
     public boolean menuOptionEnabled(String menuItemText, String... options)
     {
+        getDataRegionTable().waitForTotalRowCount();
         elementCache().paginationMenu.openMenuTo( options);
         boolean result = !Locator.linkContainingText(menuItemText)
                 .parent().findElement(this)
