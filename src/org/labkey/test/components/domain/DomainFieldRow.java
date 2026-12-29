@@ -1060,7 +1060,11 @@ public class DomainFieldRow extends WebDriverComponent<DomainFieldRow.ElementCac
             expand();
 
         getWrapper().setFormElement(elementCache().expressionInput, expression);
-        clickValidateExpression();
+        if (!expression.isEmpty())
+            clickValidateExpression();
+        else
+            getWrapper().quickWait().until(ExpectedConditions.invisibilityOf(elementCache().expressionValidateLink));
+
         return this;
     }
 

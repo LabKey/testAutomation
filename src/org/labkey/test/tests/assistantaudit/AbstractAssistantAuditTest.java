@@ -60,7 +60,7 @@ import static org.junit.Assert.assertTrue;
  * before a run; results record the model the server reports.
  */
 @BaseWebDriverTest.ClassTimeout(minutes = 24 * 60)
-public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
+public abstract class AbstractAssistantAuditTest<C extends AssistantConversation> extends BaseWebDriverTest
 {
     // uiTests forwards only -P properties prefixed with webtest. or webdriver. to the test JVM
     private static final String REPEATS_PROP = "webtest.assistant.repeats";
@@ -83,6 +83,10 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final Map<String, TestUser> _users = new CaseInsensitiveHashMap<>();
     private static String _model;
     private static ProductKey _originalProduct = null;
+
+    // Where the browser is and as whom, and the conversation last ended there, so the next case in it can stay on the page
+    private @Nullable CaseContext _context;
+    private @Nullable C _previous;
 
     @BeforeClass
     public static void setupAudit() throws IOException, CommandException
@@ -157,8 +161,10 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
     /**
      * Navigates to {@code startPage} as the current user and opens the assistant there.
+     * @param previous the previous case's conversation if it ended cleanly on the same start page, user and tier, whose
+     *                 page can be reused instead of navigating; otherwise null
      */
-    protected abstract AssistantConversation openConversation(AuditCase auditCase, String startPage) throws Exception;
+    protected abstract C openConversation(AuditCase auditCase, String startPage, @Nullable C previous) throws Exception;
 
     /**
      * @return true if the case's response is a reply the assistant sends without a prompt
@@ -226,6 +232,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         }
         finally
         {
+            leaveContext();
             if (output.exists())
             {
                 log("Wrote assistant responses to " + output);
@@ -268,16 +275,19 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             error = "Unknown start page '" + auditCase.startPage() + "'";
         else
         {
-            boolean impersonating = false;
             try
             {
-                setProductConfigurationViaApi(product);
-                if (user != null)
+                CaseContext context = new CaseContext(product, user, startPage);
+                if (!context.equals(_context))
                 {
-                    user.impersonate();
-                    impersonating = true;
+                    leaveContext();
+                    setProductConfigurationViaApi(product);
+                    if (user != null)
+                        user.impersonate();
+                    _context = context;
                 }
-                AssistantConversation conversation = openConversation(auditCase, startPage);
+                C conversation = openConversation(auditCase, startPage, _previous);
+                _previous = null;
 
                 long start = System.nanoTime();
                 if (auditCase.prompt().isEmpty())
@@ -292,6 +302,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 elapsedSeconds = (System.nanoTime() - start) / 1e9;
                 extras = conversation.getResultExtras();
                 conversation.end();
+                _previous = conversation;
             }
             catch (Exception | AssertionError e)
             {
@@ -307,16 +318,12 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 {
                     log("Failed to clear the conversation: " + clearError.getMessage());
                 }
-            }
-            finally
-            {
-                if (impersonating)
-                    stopImpersonating(user);
+                leaveContext();
             }
         }
 
-        return new AuditResult(RUN_ID, BUILD_URL, LocalDateTime.now(), _model,
-                auditCase.testId(), auditCase.sheet(), repeat, getTierLabel(auditCase, product), admin ? SITE_ADMIN : auditCase.role(),
+        return new AuditResult(RUN_ID, BUILD_URL, LocalDateTime.now(), _model, auditCase.testId(), auditCase.sheet(),
+                repeat, getTierLabel(auditCase, product), admin ? SITE_ADMIN : auditCase.role(),
                 startPage != null ? startPage : auditCase.startPage(), auditCase.prompt(), response,
                 errorResponse, new ArrayList<>(links), elapsedSeconds, error, extras);
     }
@@ -328,10 +335,22 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     {
         if (product != null)
         {
-            return getTierProducts().entrySet().stream().filter(e -> e.getValue() == product).map(Map.Entry::getKey)
-                    .findFirst().orElse(product.name());
+            return getTierProducts().entrySet().stream().filter(e -> e.getValue() == product)
+                    .map(Map.Entry::getKey).findFirst().orElse(product.name());
         }
         return auditCase.tier();
+    }
+
+    /**
+     * Stops impersonating the context's user, so the next case sets up its own context and navigates.
+     */
+    private void leaveContext()
+    {
+        _previous = null;
+        CaseContext context = _context;
+        _context = null;
+        if (context != null && context.user() != null)
+            stopImpersonating(context.user());
     }
 
     private void stopImpersonating(TestUser user)
@@ -366,6 +385,10 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     {
         return map.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(key)).map(Map.Entry::getValue)
                 .findFirst().orElse(null);
+    }
+
+    private record CaseContext(@Nullable ProductKey product, @Nullable TestUser user, String startPage)
+    {
     }
 
     /**
