@@ -21,8 +21,10 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.rules.Timeout;
+import org.labkey.api.collections.CaseInsensitiveHashSet;
 import org.labkey.api.util.FileUtil;
 import org.labkey.remoteapi.CommandException;
+import org.labkey.remoteapi.collections.CaseInsensitiveHashMap;
 import org.labkey.test.BaseWebDriverTest;
 import org.labkey.test.Locator;
 import org.labkey.test.TestFileUtils;
@@ -41,11 +43,13 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -76,10 +80,11 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final int DEFAULT_RESPONSE_TIMEOUT_SECONDS = 180;
 
     protected static final String SITE_ADMIN = "Site Admin";
-    private static final Set<String> SITE_ADMIN_LABELS = Set.of("", "site admin", "site administrator");
+    private static final Set<String> SITE_ADMIN_LABELS = Collections.unmodifiableSet(new CaseInsensitiveHashSet("", "site admin", "site administrator"));
 
-    private static final Map<String, TestUser> _users = new LinkedHashMap<>();
+    private static final Map<String, TestUser> _users = new CaseInsensitiveHashMap<>();
     private static String _model;
+    private static ProductKey _originalProduct = null;
 
     @BeforeClass
     public static void setupAudit() throws IOException, CommandException
@@ -94,7 +99,9 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         AssistantUtils.enableAssistant(createDefaultConnection());
         _model = AssistantStatusPage.beginAt(this).getLlmModel();
-        setProductConfigurationViaApi(null);
+        ProductKey previousProduct = setProductConfigurationViaApi(null);
+        if (_originalProduct == null)
+            _originalProduct = previousProduct;
 
         doSetup();
 
@@ -105,7 +112,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
                 user.addPermission(projectRole, getProjectName());
             for (String siteRole : role.siteRoles())
                 user.addPermission(siteRole, "/");
-            _users.put(role.label().toLowerCase(), user);
+            _users.put(role.label(), user);
         }
     }
 
@@ -172,6 +179,14 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         if (afterTest)
         {
             AssistantUtils.resetAssistant(createDefaultConnection());
+            try
+            {
+                setProductConfigurationViaApi(_originalProduct);
+            }
+            catch (IOException | CommandException e)
+            {
+                throw new RuntimeException(e);
+            }
         }
     }
 
@@ -184,15 +199,14 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     @Test
     public void testAuditMatrix() throws IOException
     {
-        int repeats = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(REPEATS_PROP), "1"));
+        int repeats = TestProperties.getIntegerProperty(REPEATS_PROP, 1);
         String workbookName = "AssistantAudit-" + RUN_ID + ".xlsx";
         File output = FileUtil.appendName(TestProperties.getDumpDir(), workbookName);
         // An earlier test in this run already copied the matrix and added its results
         File input = output.exists() ? output : getMatrixFile();
 
         AuditMatrix matrix = new AuditMatrix(input, output);
-        String casesPerSheet = System.getProperty(CASES_PER_SHEET_PROP);
-        int limit = StringUtils.isBlank(casesPerSheet) ? Integer.MAX_VALUE : Integer.parseInt(casesPerSheet.trim());
+        int limit = TestProperties.getIntegerProperty(CASES_PER_SHEET_PROP, Integer.MAX_VALUE);
         Map<String, Integer> sheetCounts = new HashMap<>();
         List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
                 .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier()))
@@ -235,8 +249,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private AuditResult runCase(AuditCase auditCase, int repeat)
     {
         log("Case %s from '%s' (repeat %d): %s".formatted(auditCase.testId(), auditCase.sheet(), repeat, auditCase.prompt()));
-        int timeoutMs = Integer.parseInt(StringUtils.defaultIfBlank(System.getProperty(RESPONSE_TIMEOUT_PROP),
-                String.valueOf(DEFAULT_RESPONSE_TIMEOUT_SECONDS))) * 1000;
+        int timeoutMs = TestProperties.getIntegerProperty(RESPONSE_TIMEOUT_PROP, DEFAULT_RESPONSE_TIMEOUT_SECONDS) * 1000;
         String response = null;
         boolean errorResponse = false;
         Set<String> links = new LinkedHashSet<>();
@@ -246,8 +259,8 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
         boolean allTiers = auditCase.tier().isBlank() || containsIgnoreCase(getAllTiersLabels(), auditCase.tier());
         ProductKey product = allTiers ? null : getIgnoreCase(getTierProducts(), auditCase.tier());
-        boolean admin = SITE_ADMIN_LABELS.contains(auditCase.role().trim().toLowerCase());
-        TestUser user = admin ? null : _users.get(auditCase.role().trim().toLowerCase());
+        boolean admin = SITE_ADMIN_LABELS.contains(auditCase.role());
+        TestUser user = admin ? null : _users.get(auditCase.role());
         String startPage = normalizeStartPage(auditCase);
         if (auditCase.prompt().isEmpty() && !allowsBlankPrompt(auditCase))
             error = "Matrix row has no Prompt";
@@ -286,7 +299,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
             }
             catch (Exception | AssertionError e)
             {
-                error = e.getMessage();
+                error = Objects.toString(e.getMessage(), e.getClass().getName());
                 log("Case " + auditCase.testId() + " failed: " + error);
                 getArtifactCollector().dumpPageSnapshot(auditCase.testId() + "-" + repeat);
                 // The case may have stopped before ending its conversation, which the next page would then restore
@@ -359,12 +372,12 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 
     private static boolean containsIgnoreCase(Collection<String> values, String value)
     {
-        return values.stream().anyMatch(v -> v.equalsIgnoreCase(value.trim()));
+        return values.stream().anyMatch(v -> v.equalsIgnoreCase(value));
     }
 
     private static <V> @Nullable V getIgnoreCase(Map<String, V> map, String key)
     {
-        return map.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(key.trim())).map(Map.Entry::getValue)
+        return map.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(key)).map(Map.Entry::getValue)
                 .findFirst().orElse(null);
     }
 

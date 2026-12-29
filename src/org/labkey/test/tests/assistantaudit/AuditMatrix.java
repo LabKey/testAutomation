@@ -263,11 +263,6 @@ public class AuditMatrix
         save();
     }
 
-    public File getOutput()
-    {
-        return _output;
-    }
-
     private void save() throws IOException
     {
         // Write beside the output, then swap it in, so a crash mid-write can't corrupt the results collected so far

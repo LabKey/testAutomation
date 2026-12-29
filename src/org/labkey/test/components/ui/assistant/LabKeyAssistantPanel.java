@@ -170,9 +170,8 @@ public class LabKeyAssistantPanel extends WebDriverComponent<LabKeyAssistantPane
     {
         int responseCount = getAssistantResponses().size();
         clickSubmitWithoutWaiting();
-        WebDriverWrapper.waitFor(() -> !isPending(), "Assistant did not respond in time.", timeoutMs);
-        WebDriverWrapper.waitFor(() -> getAssistantResponses().size() > responseCount,
-                "No new assistant response appeared in chat history.", 10_000);
+        WebDriverWrapper.waitFor(() -> !isPending() && getAssistantResponses().size() > responseCount,
+                "Assistant did not respond in time.", timeoutMs);
         if (isLastResponseError())
             throw new ErrorResponseException(getLastAssistantResponse());
         return this;
