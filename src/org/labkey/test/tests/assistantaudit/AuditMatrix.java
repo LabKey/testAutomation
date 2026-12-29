@@ -16,21 +16,18 @@
 package org.labkey.test.tests.assistantaudit;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.poi.common.usermodel.HyperlinkType;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellCopyPolicy;
 import org.apache.poi.ss.usermodel.CellStyle;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Font;
-import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Hyperlink;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.WorkbookUtil;
-import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,29 +39,33 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * An assistant audit workbook: cases come from the named "Tests - ..." sheets, and each result is appended to a copy's
- * "Results - ..." sheet for the case's tab, made from the "Results" template if missing. Columns are found by header
- * name, so a matrix may reorder them or carry extra columns for reviewers.
+ * An assistant audit matrix: one TSV per tab, as Google Sheets exports them. Cases come from the "Tests - ..." tabs, and
+ * each result is appended to an output workbook's "Results - ..." sheet for the case's tab, whose header comes from the
+ * "Results" tab. The workbook also gets a copy of each Tests tab. Columns are found by header name, so a matrix may reorder them or carry extra columns for reviewers.
  */
 public class AuditMatrix
 {
     public static final String RESULTS_SHEET = "Results";
     private static final String TESTS_PREFIX = "Tests";
-    private static final Pattern SHEET_REFERENCE = Pattern.compile("'((?:[^']|'')+)'!");
+    // Google Sheets names an exported tab "<spreadsheet> - <tab>.tsv"
+    private static final Pattern TAB_FILE = Pattern.compile("(?:.* - )?((?:" + TESTS_PREFIX + "|" + RESULTS_SHEET + ")(?: - .+)?)\\.tsv");
 
     public static final String COL_TEST_ID = "Test ID";
     public static final String COL_PROMPT = "Prompt";
@@ -73,41 +74,56 @@ public class AuditMatrix
     private static final String COL_ROLE_LEGACY = "Role";
     public static final String COL_START_PAGE = "Start page";
 
-    private static final List<String> RESULT_COLUMNS = List.of("Run ID", "Build", "Date", "Model", "Test ID", "Test sheet", "Repeat",
-            "Tier", "Role", "Start page", "Prompt", "Response", "Error response", "Links", "Elapsed (s)", "Error");
+    private static final List<String> RESULT_COLUMNS = List.of("Run ID", "Build", "Date", "Model", "Test ID",
+            "Test sheet", "Repeat", "Tier", "Role", "Start page", "Prompt", "Response", "Error response", "Links",
+            "Elapsed (s)", "Error");
     private static final int MAX_TEXT_LENGTH = SpreadsheetVersion.EXCEL2007.getMaxTextLength();
 
+    private final Map<String, List<List<String>>> _tabs = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final List<String> _resultsHeader;
     private final XSSFWorkbook _workbook;
     private final File _output;
     private final DataFormatter _formatter = new DataFormatter();
-    private final FormulaEvaluator _evaluator;
-    private final Map<String, ResultsSheet> _results = new LinkedHashMap<>();
+    private final Map<String, ResultsSheet> _results = new HashMap<>();
+    private final CellStyle _headerStyle;
     private final CellStyle _dateStyle;
     private final CellStyle _linkStyle;
 
-    public AuditMatrix(File input, File output) throws IOException
+    /**
+     * @param matrixDir the directory holding the matrix's TSVs
+     * @param output the results workbook, which is added to if it exists, e.g. by an earlier test in the run
+     */
+    public AuditMatrix(File matrixDir, File output) throws IOException
     {
-        try (InputStream in = new FileInputStream(input))
+        File[] files = matrixDir.listFiles();
+        if (files == null)
+            throw new IllegalArgumentException("Audit matrix directory not found: " + matrixDir);
+        for (File file : files)
         {
-            _workbook = new XSSFWorkbook(in);
+            Matcher matcher = TAB_FILE.matcher(file.getName());
+            if (matcher.matches() && _tabs.put(matcher.group(1), readTsv(file)) != null)
+                throw new IllegalArgumentException("Audit matrix has more than one '" + matcher.group(1) + "' tab in " + matrixDir);
         }
+        List<List<String>> template = _tabs.remove(RESULTS_SHEET);
+        _resultsHeader = template == null || template.isEmpty() ? List.of() : template.getFirst();
+
         _output = output;
-        _evaluator = _workbook.getCreationHelper().createFormulaEvaluator();
-        // Cached values of copied formulas (e.g. a Severity lookup by Test ID) are stale until recalculated
-        _workbook.setForceFormulaRecalculation(true);
+        if (output.exists())
+        {
+            try (InputStream in = new FileInputStream(output))
+            {
+                _workbook = new XSSFWorkbook(in);
+            }
+        }
+        else
+        {
+            _workbook = new XSSFWorkbook();
+        }
 
-        List<String> testSheets = new ArrayList<>();
-        _workbook.forEach(sheet -> {
-            if (sheet.getSheetName().startsWith(TESTS_PREFIX))
-                testSheets.add(sheet.getSheetName());
-        });
-        for (String testSheet : testSheets)
-            _results.put(testSheet, new ResultsSheet(getOrCreateResultsSheet(testSheet)));
-        // Every tab has its own results now, so the template would only be an empty extra tab
-        int template = _workbook.getSheetIndex(RESULTS_SHEET);
-        if (template >= 0)
-            _workbook.removeSheetAt(template);
-
+        Font headerFont = _workbook.createFont();
+        headerFont.setBold(true);
+        _headerStyle = _workbook.createCellStyle();
+        _headerStyle.setFont(headerFont);
         _dateStyle = _workbook.createCellStyle();
         _dateStyle.setDataFormat(_workbook.getCreationHelper().createDataFormat().getFormat("yyyy-mm-dd hh:mm"));
         Font linkFont = _workbook.createFont();
@@ -115,6 +131,29 @@ public class AuditMatrix
         linkFont.setColor(IndexedColors.BLUE.getIndex());
         _linkStyle = _workbook.createCellStyle();
         _linkStyle.setFont(linkFont);
+
+        // Reviewers grade against the Tests tabs' expectations, so the results workbook carries a copy of them
+        _tabs.forEach(this::addTestsSheet);
+    }
+
+    private void addTestsSheet(String name, List<List<String>> rows)
+    {
+        if (_workbook.getSheet(WorkbookUtil.createSafeSheetName(name)) != null)
+            return;
+        Sheet sheet = _workbook.createSheet(WorkbookUtil.createSafeSheetName(name));
+        for (int r = 0; r < rows.size(); r++)
+        {
+            Row row = sheet.createRow(r);
+            List<String> cells = rows.get(r);
+            for (int c = 0; c < cells.size(); c++)
+            {
+                if (r == 0)
+                    setHeader(row, cells.get(c));
+                else if (!cells.get(c).isEmpty())
+                    row.createCell(c).setCellValue(cells.get(c));
+            }
+        }
+        sheet.createFreezePane(0, 1);
     }
 
     /**
@@ -126,61 +165,43 @@ public class AuditMatrix
         return WorkbookUtil.createSafeSheetName(suffix.isEmpty() ? RESULTS_SHEET : RESULTS_SHEET + " - " + suffix);
     }
 
-    private static boolean referencesOtherTestSheet(String formula, String testSheet)
+    /**
+     * Google Sheets exports a cell as is, without quoting, so a cell can't hold a tab or a line break.
+     */
+    private static List<List<String>> readTsv(File file) throws IOException
     {
-        Matcher matcher = SHEET_REFERENCE.matcher(formula);
-        while (matcher.find())
+        List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+        List<List<String>> rows = new ArrayList<>();
+        int width = -1;
+        for (int i = 0; i < lines.size(); i++)
         {
-            String sheet = matcher.group(1).replace("''", "'");
-            if (sheet.startsWith(TESTS_PREFIX) && !sheet.equals(testSheet))
-                return true;
+            String line = i == 0 ? Strings.CS.removeStart(lines.get(i), "\uFEFF") : lines.get(i);
+            if (line.isBlank())
+                continue;
+            List<String> cells = Arrays.stream(line.split("\t", -1)).map(String::trim).toList();
+            if (width < 0)
+                width = cells.size();
+            else if (cells.size() > width)
+                throw new IllegalArgumentException("%s line %d has %d cells but its header has %d. A cell may hold a tab."
+                        .formatted(file.getName(), i + 1, cells.size(), width));
+            rows.add(cells);
         }
-        return false;
-    }
-
-    private Sheet getOrCreateResultsSheet(String testSheet)
-    {
-        String name = getResultsSheetName(testSheet);
-        Sheet sheet = _workbook.getSheet(name);
-        if (sheet != null)
-            return sheet;
-
-        int template = _workbook.getSheetIndex(RESULTS_SHEET);
-        if (template < 0)
-            return _workbook.createSheet(name);
-
-        sheet = _workbook.cloneSheet(template);
-        _workbook.setSheetName(_workbook.getSheetIndex(sheet), name);
-        // Drop template formulas that look up another tab (e.g. a Severity lookup on 'Tests - Apps'); copyCaseColumns fills those
-        for (Row row : sheet)
-        {
-            List<Cell> cells = new ArrayList<>();
-            row.forEach(cells::add);
-            for (Cell cell : cells)
-            {
-                if (cell.getCellType() != CellType.FORMULA || !referencesOtherTestSheet(cell.getCellFormula(), testSheet))
-                    continue;
-                if (cell.isPartOfArrayFormulaGroup())
-                    sheet.removeArrayFormula(cell);
-                cell.setBlank();
-            }
-        }
-        return sheet;
+        return rows;
     }
 
     /**
-     * @return the cases of the named sheets, in the given order
-     * @throws IllegalArgumentException if a sheet is missing or lacks a required column, a Test ID repeats, or there are no cases
+     * @return the cases of the named tabs, in the given order
+     * @throws IllegalArgumentException if a tab is missing or lacks a required column, a Test ID repeats, or there are no cases
      */
     public List<AuditCase> getCases(Collection<String> sheetNames)
     {
         List<AuditCase> cases = new ArrayList<>();
         for (String sheetName : sheetNames)
         {
-            Sheet sheet = _workbook.getSheet(sheetName);
-            if (sheet == null)
-                throw new IllegalArgumentException("Audit matrix has no '" + sheetName + "' sheet");
-            cases.addAll(getCases(sheet));
+            List<List<String>> rows = _tabs.get(sheetName);
+            if (rows == null)
+                throw new IllegalArgumentException("Audit matrix has no '" + sheetName + "' tab. Found: " + _tabs.keySet());
+            cases.addAll(getCases(sheetName, rows));
         }
         if (cases.isEmpty())
             throw new IllegalArgumentException("Audit matrix has no cases on " + sheetNames);
@@ -196,25 +217,33 @@ public class AuditMatrix
         return cases;
     }
 
-    private List<AuditCase> getCases(Sheet tests)
+    private static List<AuditCase> getCases(String sheetName, List<List<String>> rows)
     {
-        Map<String, Integer> columns = readHeader(tests.getRow(tests.getFirstRowNum()));
+        Map<String, Integer> columns = new LinkedHashMap<>();
+        if (!rows.isEmpty())
+        {
+            List<String> header = rows.getFirst();
+            for (int i = 0; i < header.size(); i++)
+            {
+                if (!header.get(i).isEmpty())
+                    columns.putIfAbsent(header.get(i), i);
+            }
+        }
         for (String required : List.of(COL_TEST_ID, COL_PROMPT))
         {
             if (!columns.containsKey(required))
-                throw new IllegalArgumentException("'" + tests.getSheetName() + "' sheet has no '" + required + "' column. Found: " + columns.keySet());
+                throw new IllegalArgumentException("'" + sheetName + "' tab has no '" + required + "' column. Found: " + columns.keySet());
         }
         String roleColumn = columns.containsKey(COL_ROLE) ? COL_ROLE : COL_ROLE_LEGACY;
 
         List<AuditCase> cases = new ArrayList<>();
-        for (int i = tests.getFirstRowNum() + 1; i <= tests.getLastRowNum(); i++)
+        for (List<String> row : rows.subList(1, rows.size()))
         {
-            Row row = tests.getRow(i);
             Map<String, String> cells = new LinkedHashMap<>();
-            columns.forEach((name, index) -> cells.put(name, getText(row, index)));
+            columns.forEach((name, index) -> cells.put(name, index < row.size() ? row.get(index) : ""));
             if (cells.get(COL_TEST_ID).isEmpty())
                 continue;
-            cases.add(new AuditCase(tests.getSheetName(), cells.get(COL_TEST_ID), cells.get(COL_PROMPT),
+            cases.add(new AuditCase(sheetName, cells.get(COL_TEST_ID), cells.get(COL_PROMPT),
                     cells.getOrDefault(COL_TIER, ""),
                     cells.getOrDefault(roleColumn, ""),
                     cells.getOrDefault(COL_START_PAGE, ""),
@@ -229,7 +258,7 @@ public class AuditMatrix
      */
     public void addResult(AuditCase auditCase, AuditResult result) throws IOException
     {
-        ResultsSheet results = _results.get(auditCase.sheet());
+        ResultsSheet results = _results.computeIfAbsent(auditCase.sheet(), this::getOrCreateResultsSheet);
         Row row = results.nextRow();
         results.setText(row, "Run ID", result.runId());
         if (StringUtils.isNotBlank(result.buildUrl()))
@@ -274,24 +303,52 @@ public class AuditMatrix
         Files.move(temp.toPath(), _output.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
+    private ResultsSheet getOrCreateResultsSheet(String testSheet)
+    {
+        String name = getResultsSheetName(testSheet);
+        Sheet sheet = _workbook.getSheet(name);
+        if (sheet == null)
+        {
+            sheet = _workbook.createSheet(name);
+            Row header = sheet.createRow(0);
+            for (String column : _resultsHeader)
+            {
+                if (!column.isEmpty())
+                    setHeader(header, column);
+            }
+            sheet.createFreezePane(0, 1);
+            _workbook.setSheetOrder(name, _workbook.getSheetIndex(WorkbookUtil.createSafeSheetName(testSheet)) + 1);
+        }
+        return new ResultsSheet(sheet);
+    }
+
+    private void setHeader(Row header, String name)
+    {
+        Cell cell = header.createCell(Math.max(header.getLastCellNum(), 0));
+        cell.setCellValue(name);
+        cell.setCellStyle(_headerStyle);
+    }
+
     /**
      * A Results sheet and where its next row goes.
      */
     private class ResultsSheet
     {
         private final Sheet _sheet;
-        private final Map<String, Integer> _columns;
-        private final @Nullable CellStyle _headerStyle;
+        private final Map<String, Integer> _columns = new LinkedHashMap<>();
         private int _nextRow;
 
         private ResultsSheet(Sheet sheet)
         {
             _sheet = sheet;
-            Row header = sheet.getRow(0) != null ? sheet.getRow(0) : sheet.createRow(0);
-            _headerStyle = header.getLastCellNum() > 0 ? header.getCell(header.getFirstCellNum()).getCellStyle() : null;
-            _columns = readHeader(header);
+            for (Cell cell : sheet.getRow(0))
+            {
+                String name = _formatter.formatCellValue(cell).trim();
+                if (!name.isEmpty())
+                    _columns.putIfAbsent(name, cell.getColumnIndex());
+            }
             RESULT_COLUMNS.forEach(this::getColumn);
-            _nextRow = findFirstEmptyRow();
+            _nextRow = sheet.getLastRowNum() + 1;
         }
 
         /**
@@ -301,52 +358,14 @@ public class AuditMatrix
         {
             return _columns.computeIfAbsent(name, n -> {
                 Row header = _sheet.getRow(0);
-                int index = Math.max(header.getLastCellNum(), 0);
-                Cell cell = header.createCell(index);
-                cell.setCellValue(n);
-                if (_headerStyle != null)
-                    cell.setCellStyle(_headerStyle);
-                return index;
+                setHeader(header, n);
+                return header.getLastCellNum() - 1;
             });
-        }
-
-        /**
-         * A results template may hold rows of formulas waiting for a Test ID, so fill those before adding rows.
-         */
-        private int findFirstEmptyRow()
-        {
-            for (int i = 1; i <= _sheet.getLastRowNum(); i++)
-            {
-                Row row = _sheet.getRow(i);
-                if (getText(row, _columns.get("Run ID")).isEmpty() && getText(row, _columns.get("Test ID")).isEmpty())
-                    return i;
-            }
-            return Math.max(_sheet.getLastRowNum() + 1, 1);
         }
 
         private Row nextRow()
         {
-            int index = _nextRow++;
-            Row row = _sheet.getRow(index);
-            if (row != null)
-                return row;
-
-            row = _sheet.createRow(index);
-            XSSFRow previous = (XSSFRow) _sheet.getRow(index - 1);
-            if (index > 1 && previous != null)
-            {
-                // Carry the template's formulas (e.g. Severity, Overall) down, with their references shifted to this row
-                ((XSSFRow) row).copyRowFrom(previous, new CellCopyPolicy());
-                for (Cell cell : row)
-                {
-                    if (cell.getCellType() != CellType.FORMULA)
-                    {
-                        cell.setBlank();
-                        cell.removeHyperlink();
-                    }
-                }
-            }
-            return row;
+            return _sheet.createRow(_nextRow++);
         }
 
         private void setText(Row row, String column, @Nullable String value)
@@ -361,35 +380,10 @@ public class AuditMatrix
             _columns.forEach((name, index) -> {
                 if (RESULT_COLUMNS.contains(name) || extras.contains(name) || !auditCase.cells().containsKey(name))
                     return;
-                Cell cell = row.getCell(index);
-                if (cell == null || cell.getCellType() == CellType.BLANK)
+                if (row.getCell(index) == null)
                     setText(row, name, auditCase.cells().get(name));
             });
         }
-    }
-
-    private Map<String, Integer> readHeader(@Nullable Row header)
-    {
-        Map<String, Integer> columns = new LinkedHashMap<>();
-        if (header == null)
-            return columns;
-        for (Cell cell : header)
-        {
-            String name = _formatter.formatCellValue(cell).trim();
-            if (!name.isEmpty())
-                columns.putIfAbsent(name, cell.getColumnIndex());
-        }
-        return columns;
-    }
-
-    private @NotNull String getText(@Nullable Row row, @Nullable Integer column)
-    {
-        if (row == null || column == null)
-            return "";
-        Cell cell = row.getCell(column);
-        if (cell == null)
-            return "";
-        return _formatter.formatCellValue(cell, _evaluator).trim();
     }
 
     /**

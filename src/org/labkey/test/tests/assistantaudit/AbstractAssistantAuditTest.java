@@ -45,7 +45,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +55,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Sends each prompt of an audit matrix's tests sheets to an assistant and writes the responses to a copy of the matrix
+ * Sends each prompt of an audit matrix's Tests tabs to an assistant and writes the responses to a results workbook
  * for review. Subclasses set up the project and open their assistant. The server's model configuration is set by hand
  * before a run; results record the model the server reports.
  */
@@ -64,7 +63,6 @@ import static org.junit.Assert.assertTrue;
 public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
 {
     // uiTests forwards only -P properties prefixed with webtest. or webdriver. to the test JVM
-    private static final String MATRIX_PROP = "webtest.assistant.matrix";
     private static final String REPEATS_PROP = "webtest.assistant.repeats";
     private static final String RUN_ID_PROP = "webtest.assistant.runId";
     private static final String RESPONSE_TIMEOUT_PROP = "webtest.assistant.responseTimeout";
@@ -76,7 +74,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     private static final String RUN_ID = StringUtils.defaultIfBlank(System.getProperty(RUN_ID_PROP),
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
 
-    private static final String DEFAULT_MATRIX = "assistant/AssistantAuditMatrix.xlsx";
+    private static final String MATRIX_DIR = "assistant";
     private static final int DEFAULT_RESPONSE_TIMEOUT_SECONDS = 180;
 
     protected static final String SITE_ADMIN = "Site Admin";
@@ -122,7 +120,7 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
     protected abstract void doSetup() throws IOException, CommandException;
 
     /**
-     * @return the matrix sheets this test runs, e.g. "Tests - Apps"
+     * @return the matrix tabs this test runs, e.g. "Tests - Apps"
      */
     protected abstract List<String> getTestSheets();
 
@@ -202,17 +200,15 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         int repeats = TestProperties.getIntegerProperty(REPEATS_PROP, 1);
         String workbookName = "AssistantAudit-" + RUN_ID + ".xlsx";
         File output = FileUtil.appendName(TestProperties.getDumpDir(), workbookName);
-        // An earlier test in this run already copied the matrix and added its results
-        File input = output.exists() ? output : getMatrixFile();
-
-        AuditMatrix matrix = new AuditMatrix(input, output);
+        File matrixDir = TestFileUtils.getSampleData(MATRIX_DIR);
+        AuditMatrix matrix = new AuditMatrix(matrixDir, output);
         int limit = TestProperties.getIntegerProperty(CASES_PER_SHEET_PROP, Integer.MAX_VALUE);
         Map<String, Integer> sheetCounts = new HashMap<>();
         List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
                 .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier()))
                 .filter(c -> sheetCounts.merge(c.sheet(), 1, Integer::sum) <= limit)
                 .toList();
-        log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, input, _model));
+        log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, matrixDir, _model));
 
         int errors = 0;
         try
@@ -359,15 +355,6 @@ public abstract class AbstractAssistantAuditTest extends BaseWebDriverTest
         beginAt(WebTestHelper.buildURL("admin", getProjectName(), "credits", Map.of("_template", "Body")));
         assertElementNotPresent(Locator.id("sdms-labkey-assistant"));
         AssistantUtils.clearSavedConversation(this);
-    }
-
-    private static File getMatrixFile()
-    {
-        String path = System.getProperty(MATRIX_PROP);
-        if (StringUtils.isBlank(path))
-            return TestFileUtils.getSampleData(DEFAULT_MATRIX);
-        File file = new File(path);
-        return file.isFile() ? file : TestFileUtils.getSampleData(path);
     }
 
     private static boolean containsIgnoreCase(Collection<String> values, String value)
