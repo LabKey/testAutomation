@@ -54,6 +54,22 @@ public class SaveQueryViewsCommand extends PostCommand<CommandResponse>
     }
 
     /**
+     * @param filters filters saved with the view
+     */
+    public SaveQueryViewsCommand addView(String viewName, List<String> columns, List<Filter> filters, boolean shared, boolean inherit)
+    {
+        Map<String, Object> view = view(viewName, columns(columns), shared, inherit);
+        view.put("filter", filters.stream()
+                .map(filter -> Map.<String, Object>of(
+                        "fieldKey", filter.getColumnName(),
+                        "op", filter.getOperator().getUrlKey(),
+                        "value", filter.getQueryStringParamValue()))
+                .toList());
+        _views.add(view);
+        return this;
+    }
+
+    /**
      * @param columnTitles field keys to show, in order, each with its title or null for the default caption
      */
     public SaveQueryViewsCommand addView(String viewName, SequencedMap<String, String> columnTitles, boolean shared, boolean inherit)
