@@ -45,12 +45,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertTrue;
 
@@ -213,6 +215,9 @@ public abstract class AbstractAssistantAuditTest<C extends AssistantConversation
         List<AuditCase> cases = matrix.getCases(getTestSheets()).stream()
                 .filter(c -> !containsIgnoreCase(getSkippedTiers(), c.tier()))
                 .filter(c -> sheetCounts.merge(c.sheet(), 1, Integer::sum) <= limit)
+                // Group cases that share a tier, role, and start page so consecutive cases can reuse the page
+                .collect(Collectors.groupingBy(this::getContextKey, LinkedHashMap::new, Collectors.toList()))
+                .values().stream().flatMap(List::stream)
                 .toList();
         log("Running %d case(s) x %d repeat(s) from %s on %s".formatted(cases.size(), repeats, matrixDir, _model));
 
@@ -328,6 +333,13 @@ public abstract class AbstractAssistantAuditTest<C extends AssistantConversation
                 errorResponse, new ArrayList<>(links), elapsedSeconds, error, extras);
     }
 
+    private ContextKey getContextKey(AuditCase auditCase)
+    {
+        boolean allTiers = auditCase.tier().isBlank() || containsIgnoreCase(getAllTiersLabels(), auditCase.tier());
+        String role = SITE_ADMIN_LABELS.contains(auditCase.role()) ? SITE_ADMIN : auditCase.role();
+        return new ContextKey(allTiers ? "" : auditCase.tier().toLowerCase(), role.toLowerCase(), normalizeStartPage(auditCase));
+    }
+
     /**
      * @return the tier the case ran under, or the matrix's tier for a case run on the server's default product
      */
@@ -385,6 +397,10 @@ public abstract class AbstractAssistantAuditTest<C extends AssistantConversation
     {
         return map.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(key)).map(Map.Entry::getValue)
                 .findFirst().orElse(null);
+    }
+
+    private record ContextKey(String tier, String role, @Nullable String startPage)
+    {
     }
 
     private record CaseContext(@Nullable ProductKey product, @Nullable TestUser user, String startPage)
