@@ -99,7 +99,7 @@ public abstract class AbstractKnitrReportTest extends BaseWebDriverTest
             throw new RuntimeException(e);
         }
 
-        _rReportHelper.ensureRConfig(isDocker());
+        _rReportHelper.ensureRConfig(isDocker(), useRemoteRunner());
 
         _containerHelper.createProject(getProjectName(), "Collaboration");
         if (!TestProperties.isWithoutTestModules())
@@ -114,6 +114,11 @@ public abstract class AbstractKnitrReportTest extends BaseWebDriverTest
     }
 
     protected boolean isDocker()
+    {
+        return false;
+    }
+
+    protected boolean useRemoteRunner()
     {
         return false;
     }

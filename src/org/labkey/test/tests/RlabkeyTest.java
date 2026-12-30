@@ -91,9 +91,14 @@ public class RlabkeyTest extends BaseWebDriverTest
         init.doInit();
     }
 
+    protected boolean useRemoteRunner()
+    {
+        return false;
+    }
+
     public void doInit()
     {
-        _rReportHelper.ensureRConfig();
+        _rReportHelper.ensureRConfig(false, useRemoteRunner());
 
         _containerHelper.createProject(PROJECT_NAME, "Study");
         CreateStudyPage createStudyPage = _studyHelper.startCreateStudy();
