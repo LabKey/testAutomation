@@ -1708,17 +1708,16 @@ public abstract class LabKeySiteWrapper extends WebDriverWrapper
     protected ProductKey setProductConfigurationViaApi(@Nullable ProductKey productKey) throws IOException, CommandException
     {
         ProductKey existing = getProductConfiguration();
-        log("Setting product key to " + (productKey == null ? "null" : productKey));
+        if (existing == productKey)
+            return existing;
+
+        log("Setting product key to " + productKey);
         Map<String, Object> parameters = new HashMap<>();
-        parameters.put("productKey", productKey == null ? null : productKey.toString());
+        parameters.put("productKey", productKey);
 
         SimplePostCommand command = new SimplePostCommand("admin", "productfeature");
         command.setParameters(parameters);
-        var resp = command.execute(createDefaultConnection(), "/");
-        if (resp.getStatusCode() == 200)
-            log("Successfully updated product key.");
-        else
-            throw new CommandException("Failed to set product key.");
+        command.execute(createDefaultConnection(), "/");
         return existing;
     }
 

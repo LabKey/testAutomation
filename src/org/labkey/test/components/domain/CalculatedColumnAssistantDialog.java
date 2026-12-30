@@ -18,6 +18,8 @@ public class CalculatedColumnAssistantDialog extends ModalDialog
 
     private final DomainFieldRow _row;
 
+    private int _responseTimeout = 60_000;
+
     public CalculatedColumnAssistantDialog(DomainFieldRow row, ModalDialogFinder finder)
     {
         super(finder);
@@ -27,6 +29,17 @@ public class CalculatedColumnAssistantDialog extends ModalDialog
     public CalculatedColumnAssistantDialog(DomainFieldRow row)
     {
         this(row, new ModalDialogFinder(row.getDriver()).withTitle(TITLE));
+    }
+
+    /**
+     * Override the default response timeout
+     * @param responseTimeout in milliseconds
+     * @return this
+     */
+    public CalculatedColumnAssistantDialog withResponseTimeout(int responseTimeout)
+    {
+        _responseTimeout = responseTimeout;
+        return this;
     }
 
     /**
@@ -51,18 +64,20 @@ public class CalculatedColumnAssistantDialog extends ModalDialog
      */
     public CalculatedColumnAssistantDialog submitPrompt()
     {
+        waitForThinkingSpinnerToDisappear(); // In case previous prompt used 'clickSubmitWithoutWaiting'
         int previousCount = getAssistantResponses().size();
         clickSubmitWithoutWaiting();
         waitForThinkingSpinnerToDisappear();
         WebDriverWrapper.waitFor(() -> getAssistantResponses().size() > previousCount,
-                "No new assistant response appeared in chat history.", 10_000);
+                "No new assistant response appeared in chat history.", 2_000);
         return this;
     }
 
     private void waitForThinkingSpinnerToDisappear()
     {
         WebDriverWrapper.waitFor(() -> !Locators.thinkingSpinner.existsIn(this) &&
-                Locators.submitIcon.existsIn(elementCache().promptSubmitButton), 60_000);
+                Locators.submitIcon.existsIn(elementCache().promptSubmitButton),
+                "Assistant still thinking", _responseTimeout);
     }
 
     /**
@@ -189,6 +204,15 @@ public class CalculatedColumnAssistantDialog extends ModalDialog
         Locators.submitIcon.findElement(elementCache().promptSubmitButton).click();
         WebDriverWrapper.waitFor(() -> Locators.userPrompt.findElements(this).size() > previousCount,
                 "New prompt didn't appear.", 2_000);
+    }
+
+    /**
+     * @return whether the most recent assistant response is an error, e.g. a guardrail block or a provider failure
+     */
+    public boolean isLastResponseError()
+    {
+        WebElement last = lastAssistantResponseElement();
+        return last != null && last.getAttribute("class").contains("error-response");
     }
 
     private WebElement lastAssistantResponseElement()
