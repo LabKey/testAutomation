@@ -107,7 +107,8 @@ public class ManageSampleStatusesPanel extends WebDriverComponent<ManageSampleSt
 
     public SampleStatus selectStatus(String name, SampleTypeHelper.StatusType statusType)
     {
-        elementCache().statusItem(name).click();
+        // An item with only its top edge in view is covered by the selected item above it
+        getWrapper().scrollToMiddle(elementCache().statusItem(name)).click();
         SampleStatus status = new SampleStatus();
 
         status.isLocked = isLocked();
