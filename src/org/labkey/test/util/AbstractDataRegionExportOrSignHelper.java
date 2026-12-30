@@ -204,6 +204,9 @@ public abstract class AbstractDataRegionExportOrSignHelper extends WebDriverComp
 
         protected final WebElement scriptTab = Locator.linkWithText("Script").findWhenNeeded(navTabs);
 
+        protected final WebElement filesTab = Locator.linkWithText("Files").findWhenNeeded(navTabs);
+        protected final Input zipFileNameInput = Input.Input(Locator.name("zipFileName"), getDriver()).findWhenNeeded(this);
+
         protected final WebElement xarTab = Locator.linkWithText("XAR").findWhenNeeded(navTabs);
         protected EnumSelect<XarLsidOutputType> xarLsidOutputTypeSelect =
                 EnumSelect(Locator.name("lsidOutputType"), XarLsidOutputType.class).findWhenNeeded(this);

@@ -61,6 +61,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.labkey.test.util.AbstractDataRegionExportOrSignHelper.XarLsidOutputType.ABSOLUTE;
 import static org.labkey.test.util.AbstractDataRegionExportOrSignHelper.XarLsidOutputType.FOLDER_RELATIVE;
 import static org.labkey.test.util.AbstractDataRegionExportOrSignHelper.XarLsidOutputType.PARTIAL_FOLDER_RELATIVE;
@@ -124,12 +126,12 @@ public class AssayExportImportTest extends BaseWebDriverTest
     @Override
     protected void doCleanup(boolean afterTest) throws TestTimeoutException
     {
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_01, afterTest);
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_01, afterTest);
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_02, afterTest);
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_02, afterTest);
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_03, afterTest);
-        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_03, afterTest);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_01, false);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_01, false);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_02, false);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_02, false);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_03, false);
+        _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_03, false);
         _containerHelper.deleteProject(ASSAY_PROJECT_FOR_EXPORT_04, false);
         _containerHelper.deleteProject(ASSAY_PROJECT_FOR_IMPORT_04, false);
     }
@@ -713,6 +715,11 @@ public class AssayExportImportTest extends BaseWebDriverTest
         DataRegionTable runsTable = DataRegionTable.DataRegion(getDriver()).find();
         runsTable.checkAllOnPage();
         DataRegionExportHelper exportPanel = runsTable.expandExportPanel();
+        List<String> runFiles = TestFileUtils.getFilesInZipArchive(exportPanel.exportFiles("runFiles.zip"));
+        assertEquals("Wrong number of files exported for selected runs: " + runFiles, 4, runFiles.size());
+        // Runs imported through the API get files named for the assay and import time
+        assertTrue("Unexpected files exported for selected runs: " + runFiles,
+                runFiles.stream().allMatch(name -> name.startsWith(assayName + "_") && name.endsWith(".tsv")));
         File absoluteXarFile = exportPanel.exportXar(ABSOLUTE, "absolute.xar");
         File folderRelativeXarFile = exportPanel.exportXar(FOLDER_RELATIVE, "folderRelative.xar");
         File partialRelativeXarFile = exportPanel.exportXar(PARTIAL_FOLDER_RELATIVE, "partialRelative.xar");

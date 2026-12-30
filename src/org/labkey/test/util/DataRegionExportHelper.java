@@ -131,6 +131,14 @@ public class DataRegionExportHelper extends AbstractDataRegionExportOrSignHelper
         return getWrapper().clickAndWaitForDownload(elementCache().findExportButton());
     }
 
+    public File exportFiles(String zipName)
+    {
+        expandPanel();
+        elementCache().filesTab.click();
+        elementCache().zipFileNameInput.set(zipName);
+        return getWrapper().clickAndWaitForDownload(elementCache().findExportButton());
+    }
+
     private void startExportXar(XarLsidOutputType lsidType, XarExportType exportType, String xarName)
     {
         expandPanel();
